@@ -23,6 +23,7 @@ import {
   Info,
   Edit3,
 } from 'lucide-react';
+import { TablePagination, usePagination } from './TablePagination';
 
 interface BatchDetailModalProps {
   batch: ImportBatch | null;
@@ -148,6 +149,9 @@ export const BatchDetailModal: React.FC<BatchDetailModalProps> = ({
     const q = searchQuery.toLowerCase();
     return productSummaries.filter((ps) => ps.productName.toLowerCase().includes(q));
   }, [productSummaries, searchQuery]);
+
+  const summariesPagination = usePagination(filteredSummaries, 20);
+  const transactionsPagination = usePagination(filteredTransactions, 25);
 
   // Copy batch ID
   const handleCopyBatchId = () => {
@@ -467,10 +471,10 @@ export const BatchDetailModal: React.FC<BatchDetailModalProps> = ({
                         </td>
                       </tr>
                     ) : (
-                      filteredSummaries.map((ps, idx) => (
+                      summariesPagination.paginatedItems.map((ps, idx) => (
                         <tr key={ps.productId} className="hover:bg-slate-50/70">
-                          <td className="py-2.5 px-3 text-center text-slate-400 font-mono text-[11px]">
-                            {idx + 1}
+                          <td className="py-2.5 px-3 text-center text-slate-400 font-mono text-[11px] tabular-nums">
+                            {summariesPagination.startIndex + idx + 1}
                           </td>
                           <td className="py-2.5 px-3">
                             <span className="font-bold text-slate-900 block">{ps.productName}</span>
@@ -534,6 +538,18 @@ export const BatchDetailModal: React.FC<BatchDetailModalProps> = ({
                     </tfoot>
                   )}
                 </table>
+                <TablePagination
+                  currentPage={summariesPagination.currentPage}
+                  totalPages={summariesPagination.totalPages}
+                  totalItems={summariesPagination.totalItems}
+                  pageSize={summariesPagination.pageSize}
+                  startIndex={summariesPagination.startIndex}
+                  endIndex={summariesPagination.endIndex}
+                  onPageChange={summariesPagination.setCurrentPage}
+                  onPageSizeChange={summariesPagination.setPageSize}
+                  itemLabel="SKU"
+                  compact
+                />
               </div>
             </div>
           ) : (
@@ -562,10 +578,10 @@ export const BatchDetailModal: React.FC<BatchDetailModalProps> = ({
                         </td>
                       </tr>
                     ) : (
-                      filteredTransactions.map((tx, idx) => (
+                      transactionsPagination.paginatedItems.map((tx, idx) => (
                         <tr key={tx.id} className="hover:bg-slate-50/70">
-                          <td className="py-2.5 px-3 text-center text-slate-400 font-mono text-[11px]">
-                            {idx + 1}
+                          <td className="py-2.5 px-3 text-center text-slate-400 font-mono text-[11px] tabular-nums">
+                            {transactionsPagination.startIndex + idx + 1}
                           </td>
                           <td className="py-2.5 px-3 font-mono font-bold text-blue-700 whitespace-nowrap">
                             {tx.referenceNo || '-'}
@@ -603,6 +619,18 @@ export const BatchDetailModal: React.FC<BatchDetailModalProps> = ({
                     </tfoot>
                   )}
                 </table>
+                <TablePagination
+                  currentPage={transactionsPagination.currentPage}
+                  totalPages={transactionsPagination.totalPages}
+                  totalItems={transactionsPagination.totalItems}
+                  pageSize={transactionsPagination.pageSize}
+                  startIndex={transactionsPagination.startIndex}
+                  endIndex={transactionsPagination.endIndex}
+                  onPageChange={transactionsPagination.setCurrentPage}
+                  onPageSizeChange={transactionsPagination.setPageSize}
+                  itemLabel="pesanan"
+                  compact
+                />
               </div>
             </div>
           )}

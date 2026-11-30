@@ -23,6 +23,7 @@ import {
   RefreshCw,
   Search,
 } from 'lucide-react';
+import { TablePagination, usePagination } from '../components/TablePagination';
 
 interface PengaturanViewProps {
   products: Product[];
@@ -62,6 +63,9 @@ export const PengaturanView: React.FC<PengaturanViewProps> = ({
       return matchSearch;
     });
   }, [mappings, searchMapping]);
+
+  const mappingsPagination = usePagination(filteredMappings, 15);
+  const auditPagination = usePagination(auditResults || [], 20);
 
   // Handle Add Mapping
   const handleAddMapping = async (e: React.FormEvent) => {
@@ -322,7 +326,7 @@ export const PengaturanView: React.FC<PengaturanViewProps> = ({
                       </td>
                     </tr>
                   ) : (
-                    filteredMappings.map((m) => (
+                    mappingsPagination.paginatedItems.map((m) => (
                       <tr key={m.id} className="hover:bg-slate-50/70">
                         <td className="py-2.5 px-3 whitespace-nowrap">
                           <span
@@ -356,6 +360,17 @@ export const PengaturanView: React.FC<PengaturanViewProps> = ({
                 </tbody>
               </table>
             </div>
+            <TablePagination
+              currentPage={mappingsPagination.currentPage}
+              totalPages={mappingsPagination.totalPages}
+              totalItems={mappingsPagination.totalItems}
+              pageSize={mappingsPagination.pageSize}
+              startIndex={mappingsPagination.startIndex}
+              endIndex={mappingsPagination.endIndex}
+              onPageChange={mappingsPagination.setCurrentPage}
+              onPageSizeChange={mappingsPagination.setPageSize}
+              itemLabel="pemetaan"
+            />
           </div>
         </div>
       )}
@@ -411,47 +426,60 @@ export const PengaturanView: React.FC<PengaturanViewProps> = ({
                 </div>
               </div>
 
-              <div className="border border-slate-200 rounded-xl overflow-x-auto">
-                <table className="w-full text-left text-xs">
-                  <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold">
-                    <tr>
-                      <th className="py-2.5 px-3">Nama Barang</th>
-                      <th className="py-2.5 px-3 text-right">Saldo Saat Ini (DB)</th>
-                      <th className="py-2.5 px-3 text-right">Hasil Rekapitulasi Ledger</th>
-                      <th className="py-2.5 px-3 text-center">Status Konsistensi</th>
-                      <th className="py-2.5 px-3 text-right">Total In</th>
-                      <th className="py-2.5 px-3 text-right">Total Out</th>
-                      <th className="py-2.5 px-3 text-right">Total Transaksi</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100 text-slate-700">
-                    {auditResults.map((r) => (
-                      <tr key={r.productId} className="hover:bg-slate-50">
-                        <td className="py-2.5 px-3 font-semibold text-slate-800">{r.productName}</td>
-                        <td className="py-2.5 px-3 text-right font-mono font-bold">{r.dbStock}</td>
-                        <td className="py-2.5 px-3 text-right font-mono font-bold text-blue-700">
-                          {r.calculatedStock}
-                        </td>
-                        <td className="py-2.5 px-3 text-center">
-                          {r.isConsistent ? (
-                            <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
-                              <CheckCircle2 className="w-3.5 h-3.5" /> Konsisten
-                            </span>
-                          ) : (
-                            <span className="inline-flex items-center gap-1 text-[11px] font-bold text-rose-700 bg-rose-50 px-2 py-0.5 rounded-full border border-rose-200">
-                              <AlertTriangle className="w-3.5 h-3.5" /> Selisih {r.dbStock - r.calculatedStock}
-                            </span>
-                          )}
-                        </td>
-                        <td className="py-2.5 px-3 text-right text-emerald-600 font-bold">+{r.totalIn}</td>
-                        <td className="py-2.5 px-3 text-right text-rose-600 font-bold">-{r.totalOut}</td>
-                        <td className="py-2.5 px-3 text-right text-slate-500 font-mono">
-                          {r.transactionCount}
-                        </td>
+              <div className="border border-slate-200 rounded-xl overflow-hidden">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold">
+                      <tr>
+                        <th className="py-2.5 px-3">Nama Barang</th>
+                        <th className="py-2.5 px-3 text-right">Saldo Saat Ini (DB)</th>
+                        <th className="py-2.5 px-3 text-right">Hasil Rekapitulasi Ledger</th>
+                        <th className="py-2.5 px-3 text-center">Status Konsistensi</th>
+                        <th className="py-2.5 px-3 text-right">Total In</th>
+                        <th className="py-2.5 px-3 text-right">Total Out</th>
+                        <th className="py-2.5 px-3 text-right">Total Transaksi</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 text-slate-700">
+                      {auditPagination.paginatedItems.map((r) => (
+                        <tr key={r.productId} className="hover:bg-slate-50">
+                          <td className="py-2.5 px-3 font-semibold text-slate-800">{r.productName}</td>
+                          <td className="py-2.5 px-3 text-right font-mono font-bold">{r.dbStock}</td>
+                          <td className="py-2.5 px-3 text-right font-mono font-bold text-blue-700">
+                            {r.calculatedStock}
+                          </td>
+                          <td className="py-2.5 px-3 text-center">
+                            {r.isConsistent ? (
+                              <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
+                                <CheckCircle2 className="w-3.5 h-3.5" /> Konsisten
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center gap-1 text-[11px] font-bold text-rose-700 bg-rose-50 px-2 py-0.5 rounded-full border border-rose-200">
+                                <AlertTriangle className="w-3.5 h-3.5" /> Selisih {r.dbStock - r.calculatedStock}
+                              </span>
+                            )}
+                          </td>
+                          <td className="py-2.5 px-3 text-right text-emerald-600 font-bold">+{r.totalIn}</td>
+                          <td className="py-2.5 px-3 text-right text-rose-600 font-bold">-{r.totalOut}</td>
+                          <td className="py-2.5 px-3 text-right text-slate-500 font-mono">
+                            {r.transactionCount}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                <TablePagination
+                  currentPage={auditPagination.currentPage}
+                  totalPages={auditPagination.totalPages}
+                  totalItems={auditPagination.totalItems}
+                  pageSize={auditPagination.pageSize}
+                  startIndex={auditPagination.startIndex}
+                  endIndex={auditPagination.endIndex}
+                  onPageChange={auditPagination.setCurrentPage}
+                  onPageSizeChange={auditPagination.setPageSize}
+                  itemLabel="SKU"
+                />
               </div>
             </div>
           )}

@@ -18,6 +18,7 @@ import {
   ShoppingBag,
   CheckCircle2,
 } from 'lucide-react';
+import { TablePagination, usePagination } from './TablePagination';
 
 interface StockAnalyticsPanelProps {
   products: Product[];
@@ -322,6 +323,8 @@ export const StockAnalyticsPanel: React.FC<StockAnalyticsPanelProps> = ({
     });
   }, [doiAllRows, doiUrgencyFilter, doiSearch]);
 
+  const doiPagination = usePagination(filteredDoiRows, 15);
+
   const doiSummaryCounts = useMemo(() => {
     let critical = 0;
     let restockSoon = 0;
@@ -425,6 +428,8 @@ export const StockAnalyticsPanel: React.FC<StockAnalyticsPanelProps> = ({
       return true;
     });
   }, [deadStockAllRows, deadActivityFilter, deadSearch]);
+
+  const deadStockPagination = usePagination(filteredDeadStockRows, 15);
 
   const deadStockTotalUnits = useMemo(() => {
     return deadStockAllRows.reduce((sum, r) => sum + (r.product.currentStock || 0), 0);
@@ -953,7 +958,7 @@ export const StockAnalyticsPanel: React.FC<StockAnalyticsPanelProps> = ({
                       </td>
                     </tr>
                   ) : (
-                    filteredDoiRows.map((row) => {
+                    doiPagination.paginatedItems.map((row) => {
                       let statusText = 'Aman (> 14 Hari)';
                       let statusColor = 'text-emerald-700';
 
@@ -1017,6 +1022,17 @@ export const StockAnalyticsPanel: React.FC<StockAnalyticsPanelProps> = ({
                 </tbody>
               </table>
             </div>
+            <TablePagination
+              currentPage={doiPagination.currentPage}
+              totalPages={doiPagination.totalPages}
+              totalItems={doiPagination.totalItems}
+              pageSize={doiPagination.pageSize}
+              startIndex={doiPagination.startIndex}
+              endIndex={doiPagination.endIndex}
+              onPageChange={doiPagination.setCurrentPage}
+              onPageSizeChange={doiPagination.setPageSize}
+              itemLabel="produk"
+            />
           </div>
         )}
 
@@ -1127,7 +1143,7 @@ export const StockAnalyticsPanel: React.FC<StockAnalyticsPanelProps> = ({
                       </td>
                     </tr>
                   ) : (
-                    filteredDeadStockRows.map((row, idx) => {
+                    deadStockPagination.paginatedItems.map((row, idx) => {
                       let agingLabel = '30–59 Hari (Perlu Promosi)';
                       let agingColor = 'text-amber-700';
 
@@ -1142,7 +1158,7 @@ export const StockAnalyticsPanel: React.FC<StockAnalyticsPanelProps> = ({
                       return (
                         <tr key={row.product.id} className="hover:bg-slate-50/80 transition-colors">
                           <td className="py-3 px-4 text-center font-mono tabular-nums text-slate-400">
-                            {idx + 1}
+                            {deadStockPagination.startIndex + idx + 1}
                           </td>
                           <td className="py-3 px-4">
                             <p className="font-semibold text-slate-900">{row.product.name}</p>
@@ -1174,6 +1190,17 @@ export const StockAnalyticsPanel: React.FC<StockAnalyticsPanelProps> = ({
                 </tbody>
               </table>
             </div>
+            <TablePagination
+              currentPage={deadStockPagination.currentPage}
+              totalPages={deadStockPagination.totalPages}
+              totalItems={deadStockPagination.totalItems}
+              pageSize={deadStockPagination.pageSize}
+              startIndex={deadStockPagination.startIndex}
+              endIndex={deadStockPagination.endIndex}
+              onPageChange={deadStockPagination.setCurrentPage}
+              onPageSizeChange={deadStockPagination.setPageSize}
+              itemLabel="produk"
+            />
           </div>
         )}
       </div>

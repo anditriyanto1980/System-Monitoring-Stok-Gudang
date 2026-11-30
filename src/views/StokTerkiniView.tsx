@@ -14,34 +14,71 @@ import {
   ArrowUpRight,
   RefreshCw,
   ShoppingBag,
+  AlertCircle,
+  Plus,
 } from 'lucide-react';
+import { TablePagination, usePagination } from '../components/TablePagination';
+
+export type StockStatusFilter = 'IN_STOCK' | 'AVAILABLE' | 'LOW' | 'EMPTY' | 'ALL';
 
 interface StokTerkiniViewProps {
   products: Product[];
   transactions: StockTransaction[];
   onRefreshData: () => Promise<void>;
+  initialStatusFilter?: StockStatusFilter;
+  onNavigateToRestock?: (productId: string) => void;
 }
 
 export const StokTerkiniView: React.FC<StokTerkiniViewProps> = ({
   products,
   transactions,
   onRefreshData,
+  initialStatusFilter = 'IN_STOCK',
+  onNavigateToRestock,
 }) => {
   const [search, setSearch] = useState<string>('');
-  const [statusFilter, setStatusFilter] = useState<'ALL' | 'AVAILABLE' | 'LOW' | 'EMPTY'>('ALL');
+  const [statusFilter, setStatusFilter] = useState<StockStatusFilter>(initialStatusFilter);
   const [sortBy, setSortBy] = useState<'NAME_ASC' | 'NAME_DESC' | 'STOCK_DESC' | 'STOCK_ASC'>('NAME_ASC');
+
+  React.useEffect(() => {
+    setStatusFilter(initialStatusFilter);
+  }, [initialStatusFilter]);
 
   // Selected product for Kartu Stok modal
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [kartuStokSourceFilter, setKartuStokSourceFilter] = useState<string>('ALL');
 
+  // Stock condition summary counts (across all saved products)
+  const stockCounts = useMemo(() => {
+    let inStock = 0;
+    let available = 0;
+    let low = 0;
+    let empty = 0;
+    products.forEach((p) => {
+      if (p.currentStock <= 0) {
+        empty++;
+      } else {
+        inStock++;
+        if (p.minStock && p.currentStock <= p.minStock) {
+          low++;
+        } else {
+          available++;
+        }
+      }
+    });
+    return { inStock, available, low, empty, total: products.length };
+  }, [products]);
+
   // Filtered & Sorted products
   const processedProducts = useMemo(() => {
     let list = products.filter((p) =>
-      p.name.toLowerCase().includes(search.toLowerCase())
+      p.name.toLowerCase().includes(search.toLowerCase()) ||
+      p.id.toLowerCase().includes(search.toLowerCase())
     );
 
-    if (statusFilter === 'AVAILABLE') {
+    if (statusFilter === 'IN_STOCK') {
+      list = list.filter((p) => p.currentStock > 0);
+    } else if (statusFilter === 'AVAILABLE') {
       list = list.filter((p) => p.currentStock > (p.minStock || 0));
     } else if (statusFilter === 'LOW') {
       list = list.filter((p) => p.currentStock > 0 && p.minStock && p.currentStock <= p.minStock);
@@ -143,6 +180,9 @@ export const StokTerkiniView: React.FC<StokTerkiniViewProps> = ({
     return ledger.filter((l) => l.type === kartuStokSourceFilter);
   }, [selectedProduct, transactions, kartuStokSourceFilter]);
 
+  const stockPagination = usePagination(processedProducts, 20);
+  const ledgerPagination = usePagination(kartuStokLedger, 20);
+
   return (
     <div className="space-y-6">
       {/* Top Bar */}
@@ -188,13 +228,14 @@ export const StokTerkiniView: React.FC<StokTerkiniViewProps> = ({
           <Filter className="w-4 h-4 text-slate-400 shrink-0" />
           <select
             value={statusFilter}
-            onChange={(e: any) => setStatusFilter(e.target.value)}
-            className="w-full text-xs bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 focus:outline-hidden text-slate-700"
+            onChange={(e) => setStatusFilter(e.target.value as StockStatusFilter)}
+            className="w-full text-xs bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 focus:outline-hidden text-slate-700 font-medium"
           >
-            <option value="ALL">Semua Kondisi Stok</option>
-            <option value="AVAILABLE">Tersedia (Aman)</option>
-            <option value="LOW">Stok Menipis (Batas Min)</option>
-            <option value="EMPTY">Stok Habis (0)</option>
+            <option value="IN_STOCK">Stok Tersedia (&gt; 0) — {stockCounts.inStock} barang</option>
+            <option value="AVAILABLE">Tersedia Aman — {stockCounts.available} barang</option>
+            <option value="LOW">Stok Menipis (Batas Min) — {stockCounts.low} barang</option>
+            <option value="EMPTY">Stok Habis (0) — {stockCounts.empty} barang</option>
+            <option value="ALL">Semua Kondisi (Termasuk Stok 0) — {stockCounts.total} barang</option>
           </select>
         </div>
 
@@ -211,6 +252,63 @@ export const StokTerkiniView: React.FC<StokTerkiniViewProps> = ({
           </select>
         </div>
       </div>
+
+      {/* Out-of-Stock Reminder Banner (always reminds when empty items exist) */}
+      {stockCounts.empty > 0 && (
+        <div className="bg-rose-50/80 border border-rose-200 rounded-xl px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+          <div className="flex items-start sm:items-center gap-2.5 text-rose-900">
+            <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5 sm:mt-0" />
+            <p className="leading-relaxed">
+              {statusFilter === 'EMPTY' ? (
+                <>
+                  Menampilkan <strong className="font-mono tabular-nums">{stockCounts.empty} barang</strong> dengan{' '}
+                  <strong>stok habis (0)</strong>. Data tetap tersimpan di sistem dan pengingat restock tetap aktif.
+                </>
+              ) : statusFilter === 'ALL' ? (
+                <>
+                  Pengingat Stok Habis: Terdapat{' '}
+                  <strong className="font-mono tabular-nums">{stockCounts.empty} barang</strong> dengan stok{' '}
+                  <strong>0</strong> yang saat ini ikut ditampilkan bersama seluruh data.
+                </>
+              ) : (
+                <>
+                  Pengingat Stok Habis: Terdapat{' '}
+                  <strong className="font-mono tabular-nums">{stockCounts.empty} barang</strong> bersaldo{' '}
+                  <strong>0</strong> yang disembunyikan otomatis agar tampilan lebih rapi (data tetap tersimpan).
+                </>
+              )}
+            </p>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            {statusFilter !== 'EMPTY' ? (
+              <button
+                type="button"
+                onClick={() => setStatusFilter('EMPTY')}
+                className="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-semibold transition-colors whitespace-nowrap cursor-pointer"
+              >
+                Lihat Stok 0 ({stockCounts.empty})
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setStatusFilter('IN_STOCK')}
+                className="px-3 py-1.5 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 font-semibold transition-colors whitespace-nowrap cursor-pointer"
+              >
+                Sembunyikan Stok 0
+              </button>
+            )}
+            {statusFilter !== 'ALL' && (
+              <button
+                type="button"
+                onClick={() => setStatusFilter('ALL')}
+                className="px-3 py-1.5 rounded-lg bg-white hover:bg-rose-100/60 text-rose-700 border border-rose-200 font-semibold transition-colors whitespace-nowrap cursor-pointer"
+              >
+                Tampilkan Semua
+              </button>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Stock Table */}
       <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
@@ -236,7 +334,7 @@ export const StokTerkiniView: React.FC<StokTerkiniViewProps> = ({
                   </td>
                 </tr>
               ) : (
-                processedProducts.map((p, idx) => {
+                stockPagination.paginatedItems.map((p, idx) => {
                   let statusLabel = 'Tersedia';
                   let statusBg = 'bg-emerald-50 text-emerald-700 border-emerald-200';
 
@@ -250,13 +348,15 @@ export const StokTerkiniView: React.FC<StokTerkiniViewProps> = ({
 
                   return (
                     <tr key={p.id} className="hover:bg-slate-50/80 transition-colors">
-                      <td className="py-3 px-4 text-slate-400">{idx + 1}</td>
+                      <td className="py-3 px-4 text-slate-400 font-mono tabular-nums">
+                        {stockPagination.startIndex + idx + 1}
+                      </td>
                       <td className="py-3 px-4 font-mono text-[11px] text-slate-500">{p.id}</td>
                       <td className="py-3 px-4 font-semibold text-slate-900">{p.name}</td>
-                      <td className="py-3 px-4 text-right font-extrabold text-slate-900 text-sm">
+                      <td className="py-3 px-4 text-right font-extrabold text-slate-900 text-sm font-mono tabular-nums">
                         {p.currentStock.toLocaleString()}
                       </td>
-                      <td className="py-3 px-4 text-center text-slate-500">
+                      <td className="py-3 px-4 text-center text-slate-500 font-mono tabular-nums">
                         {p.minStock ? p.minStock.toLocaleString() : '-'}
                       </td>
                       <td className="py-3 px-4 text-center">
@@ -264,17 +364,31 @@ export const StokTerkiniView: React.FC<StokTerkiniViewProps> = ({
                           {statusLabel}
                         </span>
                       </td>
-                      <td className="py-3 px-4 text-right">
-                        <button
-                          onClick={() => {
-                            setSelectedProduct(p);
-                            setKartuStokSourceFilter('ALL');
-                          }}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-50 text-blue-700 hover:bg-blue-100 font-semibold text-xs transition-colors"
-                        >
-                          <Eye className="w-3.5 h-3.5" />
-                          <span>Buka Kartu Stok</span>
-                        </button>
+                      <td className="py-3 px-4 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center justify-end gap-1.5">
+                          {p.currentStock <= 0 && onNavigateToRestock && (
+                            <button
+                              type="button"
+                              onClick={() => onNavigateToRestock(p.id)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-emerald-50 text-emerald-700 hover:bg-emerald-100 font-semibold text-xs transition-colors cursor-pointer"
+                              title="Tambah stok masuk untuk barang ini"
+                            >
+                              <Plus className="w-3.5 h-3.5" />
+                              <span>Restock</span>
+                            </button>
+                          )}
+                          <button
+                            onClick={() => {
+                              setSelectedProduct(p);
+                              setKartuStokSourceFilter('ALL');
+                              ledgerPagination.setCurrentPage(1);
+                            }}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-50 text-blue-700 hover:bg-blue-100 font-semibold text-xs transition-colors cursor-pointer"
+                          >
+                            <Eye className="w-3.5 h-3.5" />
+                            <span>Buka Kartu Stok</span>
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   );
@@ -283,6 +397,17 @@ export const StokTerkiniView: React.FC<StokTerkiniViewProps> = ({
             </tbody>
           </table>
         </div>
+        <TablePagination
+          currentPage={stockPagination.currentPage}
+          totalPages={stockPagination.totalPages}
+          totalItems={stockPagination.totalItems}
+          pageSize={stockPagination.pageSize}
+          startIndex={stockPagination.startIndex}
+          endIndex={stockPagination.endIndex}
+          onPageChange={stockPagination.setCurrentPage}
+          onPageSizeChange={stockPagination.setPageSize}
+          itemLabel="barang"
+        />
       </div>
 
       {/* Modal / Drawer: KARTU STOK (Stock Card) */}
@@ -363,7 +488,7 @@ export const StokTerkiniView: React.FC<StokTerkiniViewProps> = ({
                       </td>
                     </tr>
                   ) : (
-                    kartuStokLedger.map((row) => (
+                    ledgerPagination.paginatedItems.map((row) => (
                       <tr key={row.id} className="hover:bg-slate-50">
                         <td className="py-2.5 px-3 whitespace-nowrap font-mono text-slate-600">
                           {formatWIBDateDisplay(row.date)}
@@ -393,6 +518,20 @@ export const StokTerkiniView: React.FC<StokTerkiniViewProps> = ({
                   )}
                 </tbody>
               </table>
+            </div>
+            <div className="mt-2 rounded-xl border border-slate-200 overflow-hidden">
+              <TablePagination
+                compact
+                currentPage={ledgerPagination.currentPage}
+                totalPages={ledgerPagination.totalPages}
+                totalItems={ledgerPagination.totalItems}
+                pageSize={ledgerPagination.pageSize}
+                startIndex={ledgerPagination.startIndex}
+                endIndex={ledgerPagination.endIndex}
+                onPageChange={ledgerPagination.setCurrentPage}
+                onPageSizeChange={ledgerPagination.setPageSize}
+                itemLabel="pergerakan"
+              />
             </div>
 
             {/* Footer */}

@@ -37,6 +37,7 @@ interface SidebarProps {
   isOpenMobile: boolean;
   onCloseMobile: () => void;
   lowStockCount: number;
+  outOfStockCount?: number;
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({
@@ -45,6 +46,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   isOpenMobile,
   onCloseMobile,
   lowStockCount,
+  outOfStockCount = 0,
 }) => {
   const navItems = [
     {
@@ -88,8 +90,16 @@ export const Sidebar: React.FC<SidebarProps> = ({
       id: 'stok-terkini' as NavTab,
       label: 'Stok Terkini & Kartu Stok',
       icon: Boxes,
-      badge: lowStockCount > 0 ? `${lowStockCount} Menipis` : null,
-      badgeColor: 'bg-amber-100 text-amber-800',
+      badge:
+        outOfStockCount > 0
+          ? `${outOfStockCount} Habis`
+          : lowStockCount > 0
+          ? `${lowStockCount} Menipis`
+          : null,
+      badgeColor:
+        outOfStockCount > 0
+          ? 'bg-rose-100 text-rose-700'
+          : 'bg-amber-100 text-amber-800',
     },
     {
       id: 'stok-opname' as NavTab,

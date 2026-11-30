@@ -28,12 +28,14 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { StockAnalyticsPanel } from '../components/StockAnalyticsPanel';
+import { TablePagination, usePagination } from '../components/TablePagination';
 
 interface DashboardViewProps {
   products: Product[];
   transactions: StockTransaction[];
   onNavigateTab: (tab: any) => void;
   onNavigateToRestock?: (productId: string) => void;
+  onOpenEmptyStock?: () => void;
   onRefreshData: () => void;
 }
 
@@ -42,6 +44,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   transactions,
   onNavigateTab,
   onNavigateToRestock,
+  onOpenEmptyStock,
   onRefreshData,
 }) => {
   const { user, openLoginModal } = useAuth();
@@ -50,6 +53,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const [customStart, setCustomStart] = useState<string>(getTodayWIB());
   const [customEnd, setCustomEnd] = useState<string>(getTodayWIB());
   const [searchQuery, setSearchQuery] = useState<string>('');
+  const [stockDisplayFilter, setStockDisplayFilter] = useState<'IN_STOCK' | 'EMPTY' | 'ALL'>('IN_STOCK');
 
   const dateRange = useMemo(() => {
     return getDateRangeForPeriod(period, customStart, customEnd);
@@ -103,12 +107,21 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       .reduce((sum, tx) => sum + tx.qty, 0);
   }, [periodTransactions]);
 
-  // Filtered products for quick inventory table
+  const inStockCount = products.filter((p) => p.currentStock > 0).length;
+
+  // Filtered products for quick inventory table (hides 0 stock by default, can filter to show 0 stock)
   const filteredProducts = useMemo(() => {
-    return products.filter((p) =>
-      p.name.toLowerCase().includes(searchQuery.toLowerCase())
-    );
-  }, [products, searchQuery]);
+    return products.filter((p) => {
+      if (stockDisplayFilter === 'IN_STOCK' && p.currentStock <= 0) return false;
+      if (stockDisplayFilter === 'EMPTY' && p.currentStock > 0) return false;
+      return (
+        p.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        p.id.toLowerCase().includes(searchQuery.toLowerCase())
+      );
+    });
+  }, [products, searchQuery, stockDisplayFilter]);
+
+  const dashboardStockPagination = usePagination(filteredProducts, 10);
 
   // Max value for movement comparison bar
   const maxMovement = Math.max(
@@ -303,12 +316,28 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs flex items-center justify-between">
           <div>
             <p className="text-xs font-medium text-slate-500">Barang Stok Nol (Habis)</p>
-            <h3 className={`text-2xl font-bold mt-1 ${outOfStockCount > 0 ? 'text-rose-600' : 'text-slate-800'}`}>
+            <h3 className={`text-2xl font-bold mt-1 font-mono tabular-nums ${outOfStockCount > 0 ? 'text-rose-600' : 'text-slate-800'}`}>
               {outOfStockCount}
             </h3>
-            <span className="text-[11px] text-slate-500 block mt-1">
-              Perlu segera restock
-            </span>
+            {outOfStockCount > 0 ? (
+              <button
+                type="button"
+                onClick={() => {
+                  if (onOpenEmptyStock) {
+                    onOpenEmptyStock();
+                  } else {
+                    setStockDisplayFilter('EMPTY');
+                  }
+                }}
+                className="text-[11px] text-rose-600 hover:underline mt-1 block font-semibold cursor-pointer"
+              >
+                Lihat daftar stok 0 &rarr;
+              </button>
+            ) : (
+              <span className="text-[11px] text-slate-500 block mt-1">
+                Semua stok tersedia
+              </span>
+            )}
           </div>
           <div className={`w-12 h-12 rounded-xl flex items-center justify-center shrink-0 ${
             outOfStockCount > 0 ? 'bg-rose-50 text-rose-600' : 'bg-slate-100 text-slate-500'
@@ -536,24 +565,51 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
       {/* Quick Table: Barang dengan Stok Terkini */}
       <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
-        <div className="p-5 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="p-5 border-b border-slate-200 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div>
             <h3 className="text-base font-bold text-slate-800">Kondisi Stok Barang Terkini</h3>
-            <p className="text-xs text-slate-500">
-              Menampilkan {filteredProducts.length} dari {products.length} barang di master gudang
+            <p className="text-xs text-slate-500 mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+              <span>
+                Menampilkan <strong className="text-slate-700 tabular-nums">{filteredProducts.length}</strong> dari{' '}
+                <strong className="text-slate-700 tabular-nums">{products.length}</strong> barang
+              </span>
+              {stockDisplayFilter === 'IN_STOCK' && outOfStockCount > 0 && (
+                <>
+                  <span aria-hidden="true">&middot;</span>
+                  <span className="text-rose-600 font-medium">
+                    {outOfStockCount} barang stok 0 disembunyikan
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setStockDisplayFilter('EMPTY')}
+                    className="text-rose-700 font-semibold underline hover:text-rose-900 cursor-pointer"
+                  >
+                    Tampilkan stok 0
+                  </button>
+                </>
+              )}
             </p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              value={stockDisplayFilter}
+              onChange={(e) => setStockDisplayFilter(e.target.value as 'IN_STOCK' | 'EMPTY' | 'ALL')}
+              className="px-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-xl text-slate-700 font-medium focus:outline-hidden focus:border-blue-500"
+            >
+              <option value="IN_STOCK">Stok Tersedia (&gt; 0) ({inStockCount})</option>
+              <option value="EMPTY">Stok Habis / 0 ({outOfStockCount})</option>
+              <option value="ALL">Semua Stok ({products.length})</option>
+            </select>
             <input
               type="text"
               placeholder="Cari nama barang..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="px-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-xl w-48 sm:w-64 focus:outline-hidden focus:border-blue-500"
+              className="px-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-xl w-44 sm:w-56 focus:outline-hidden focus:border-blue-500"
             />
             <button
               onClick={() => onNavigateTab('stok-terkini')}
-              className="px-3 py-1.5 text-xs bg-blue-50 text-blue-700 hover:bg-blue-100 font-medium rounded-xl transition-colors whitespace-nowrap"
+              className="px-3 py-1.5 text-xs bg-blue-50 text-blue-700 hover:bg-blue-100 font-medium rounded-xl transition-colors whitespace-nowrap cursor-pointer"
             >
               Lihat Semua Stok &rarr;
             </button>
@@ -580,7 +636,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   </td>
                 </tr>
               ) : (
-                filteredProducts.slice(0, 8).map((p, idx) => {
+                dashboardStockPagination.paginatedItems.map((p, idx) => {
                   let statusLabel = 'Tersedia';
                   let statusBg = 'bg-emerald-50 text-emerald-700 border-emerald-200';
 
@@ -594,13 +650,15 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
                   return (
                     <tr key={p.id} className="hover:bg-slate-50/80 transition-colors">
-                      <td className="py-3 px-4 text-slate-400">{idx + 1}</td>
+                      <td className="py-3 px-4 text-slate-400 font-mono tabular-nums">
+                        {dashboardStockPagination.startIndex + idx + 1}
+                      </td>
                       <td className="py-3 px-4 font-mono text-[11px] text-slate-500">{p.id}</td>
                       <td className="py-3 px-4 font-medium text-slate-800">{p.name}</td>
-                      <td className="py-3 px-4 text-right font-bold text-slate-900 text-sm">
+                      <td className="py-3 px-4 text-right font-bold text-slate-900 text-sm font-mono tabular-nums">
                         {p.currentStock.toLocaleString()}
                       </td>
-                      <td className="py-3 px-4 text-center text-slate-500">
+                      <td className="py-3 px-4 text-center text-slate-500 font-mono tabular-nums">
                         {p.minStock ? p.minStock.toLocaleString() : '-'}
                       </td>
                       <td className="py-3 px-4 text-center">
@@ -615,6 +673,17 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </tbody>
           </table>
         </div>
+        <TablePagination
+          currentPage={dashboardStockPagination.currentPage}
+          totalPages={dashboardStockPagination.totalPages}
+          totalItems={dashboardStockPagination.totalItems}
+          pageSize={dashboardStockPagination.pageSize}
+          startIndex={dashboardStockPagination.startIndex}
+          endIndex={dashboardStockPagination.endIndex}
+          onPageChange={dashboardStockPagination.setCurrentPage}
+          onPageSizeChange={dashboardStockPagination.setPageSize}
+          itemLabel="barang"
+        />
       </div>
         </>
       )}

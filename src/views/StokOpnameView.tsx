@@ -20,6 +20,7 @@ import {
   RotateCcw,
   Calendar,
 } from 'lucide-react';
+import { TablePagination, usePagination } from '../components/TablePagination';
 
 interface StokOpnameViewProps {
   products: Product[];
@@ -106,6 +107,10 @@ export const StokOpnameView: React.FC<StokOpnameViewProps> = ({
       return true;
     });
   }, [opnameItems, search, filterSelisihOnly]);
+
+  const opnameItemsPagination = usePagination(filteredItems, 20);
+  const opnamesHistoryPagination = usePagination(opnames, 10);
+  const pastOpnameItemsPagination = usePagination(selectedPastOpname?.items || [], 20);
 
   // Summary of differences
   const summary = useMemo(() => {
@@ -306,7 +311,7 @@ export const StokOpnameView: React.FC<StokOpnameViewProps> = ({
                   </td>
                 </tr>
               ) : (
-                filteredItems.map((it, idx) => {
+                opnameItemsPagination.paginatedItems.map((it, idx) => {
                   let badge = (
                     <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
                       0 (Sesuai)
@@ -334,7 +339,9 @@ export const StokOpnameView: React.FC<StokOpnameViewProps> = ({
                         it.difference !== 0 ? 'bg-amber-50/30' : ''
                       }`}
                     >
-                      <td className="py-3 px-4 text-slate-400 font-mono text-[11px]">{idx + 1}</td>
+                      <td className="py-3 px-4 text-slate-400 font-mono text-[11px] tabular-nums">
+                        {opnameItemsPagination.startIndex + idx + 1}
+                      </td>
                       <td className="py-3 px-4 font-semibold text-slate-900">{it.productName}</td>
                       <td className="py-3 px-4 text-right font-bold text-slate-800 text-sm">
                         {it.systemStock.toLocaleString()}
@@ -367,6 +374,17 @@ export const StokOpnameView: React.FC<StokOpnameViewProps> = ({
             </tbody>
           </table>
         </div>
+        <TablePagination
+          currentPage={opnameItemsPagination.currentPage}
+          totalPages={opnameItemsPagination.totalPages}
+          totalItems={opnameItemsPagination.totalItems}
+          pageSize={opnameItemsPagination.pageSize}
+          startIndex={opnameItemsPagination.startIndex}
+          endIndex={opnameItemsPagination.endIndex}
+          onPageChange={opnameItemsPagination.setCurrentPage}
+          onPageSizeChange={opnameItemsPagination.setPageSize}
+          itemLabel="barang"
+        />
       </div>
 
       {/* History of Past Opnames */}
@@ -402,7 +420,7 @@ export const StokOpnameView: React.FC<StokOpnameViewProps> = ({
                   </td>
                 </tr>
               ) : (
-                opnames.map((sess) => (
+                opnamesHistoryPagination.paginatedItems.map((sess) => (
                   <tr key={sess.id} className="hover:bg-slate-50/70">
                     <td className="py-2.5 px-3 font-mono font-bold text-blue-600">{sess.id}</td>
                     <td className="py-2.5 px-3 font-mono">
@@ -458,6 +476,17 @@ export const StokOpnameView: React.FC<StokOpnameViewProps> = ({
             </tbody>
           </table>
         </div>
+        <TablePagination
+          currentPage={opnamesHistoryPagination.currentPage}
+          totalPages={opnamesHistoryPagination.totalPages}
+          totalItems={opnamesHistoryPagination.totalItems}
+          pageSize={opnamesHistoryPagination.pageSize}
+          startIndex={opnamesHistoryPagination.startIndex}
+          endIndex={opnamesHistoryPagination.endIndex}
+          onPageChange={opnamesHistoryPagination.setCurrentPage}
+          onPageSizeChange={opnamesHistoryPagination.setPageSize}
+          itemLabel="sesi opname"
+        />
       </div>
 
       {/* Review & Confirm Modal */}
@@ -589,41 +618,55 @@ export const StokOpnameView: React.FC<StokOpnameViewProps> = ({
                 Keterangan: <strong>{selectedPastOpname.notes || '-'}</strong>
               </div>
 
-              <div className="max-h-72 overflow-y-auto border border-slate-200 rounded-xl">
-                <table className="w-full text-left text-xs">
-                  <thead className="bg-slate-50 sticky top-0 text-slate-600 border-b border-slate-200">
-                    <tr>
-                      <th className="py-2 px-3">Nama Barang</th>
-                      <th className="py-2 px-3 text-right">Stok Sistem</th>
-                      <th className="py-2 px-3 text-right">Stok Fisik</th>
-                      <th className="py-2 px-3 text-center">Selisih</th>
-                      <th className="py-2 px-3">Catatan</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {selectedPastOpname.items.map((it) => (
-                      <tr key={it.productId} className="hover:bg-slate-50">
-                        <td className="py-2 px-3 font-medium text-slate-800">{it.productName}</td>
-                        <td className="py-2 px-3 text-right text-slate-600">{it.systemStock}</td>
-                        <td className="py-2 px-3 text-right font-bold text-slate-900">{it.physicalStock}</td>
-                        <td className="py-2 px-3 text-center font-bold">
-                          <span
-                            className={
-                              it.difference > 0
-                                ? 'text-blue-600'
-                                : it.difference < 0
-                                ? 'text-rose-600'
-                                : 'text-slate-500'
-                            }
-                          >
-                            {it.difference > 0 ? `+${it.difference}` : it.difference}
-                          </span>
-                        </td>
-                        <td className="py-2 px-3 text-slate-500 text-[11px]">{it.notes || '-'}</td>
+              <div className="border border-slate-200 rounded-xl overflow-hidden">
+                <div className="max-h-72 overflow-y-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead className="bg-slate-50 sticky top-0 text-slate-600 border-b border-slate-200">
+                      <tr>
+                        <th className="py-2 px-3">Nama Barang</th>
+                        <th className="py-2 px-3 text-right">Stok Sistem</th>
+                        <th className="py-2 px-3 text-right">Stok Fisik</th>
+                        <th className="py-2 px-3 text-center">Selisih</th>
+                        <th className="py-2 px-3">Catatan</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {pastOpnameItemsPagination.paginatedItems.map((it) => (
+                        <tr key={it.productId} className="hover:bg-slate-50">
+                          <td className="py-2 px-3 font-medium text-slate-800">{it.productName}</td>
+                          <td className="py-2 px-3 text-right text-slate-600">{it.systemStock}</td>
+                          <td className="py-2 px-3 text-right font-bold text-slate-900">{it.physicalStock}</td>
+                          <td className="py-2 px-3 text-center font-bold">
+                            <span
+                              className={
+                                it.difference > 0
+                                  ? 'text-blue-600'
+                                  : it.difference < 0
+                                  ? 'text-rose-600'
+                                  : 'text-slate-500'
+                              }
+                            >
+                              {it.difference > 0 ? `+${it.difference}` : it.difference}
+                            </span>
+                          </td>
+                          <td className="py-2 px-3 text-slate-500 text-[11px]">{it.notes || '-'}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                <TablePagination
+                  currentPage={pastOpnameItemsPagination.currentPage}
+                  totalPages={pastOpnameItemsPagination.totalPages}
+                  totalItems={pastOpnameItemsPagination.totalItems}
+                  pageSize={pastOpnameItemsPagination.pageSize}
+                  startIndex={pastOpnameItemsPagination.startIndex}
+                  endIndex={pastOpnameItemsPagination.endIndex}
+                  onPageChange={pastOpnameItemsPagination.setCurrentPage}
+                  onPageSizeChange={pastOpnameItemsPagination.setPageSize}
+                  itemLabel="barang"
+                  compact
+                />
               </div>
 
               <div className="flex justify-end pt-3 border-t border-slate-100">

@@ -33,6 +33,7 @@ import {
 } from 'lucide-react';
 import { exportToExcel, exportToCSV } from '../utils/exportImport';
 import { ProductCombobox } from '../components/ProductCombobox';
+import { TablePagination, usePagination } from '../components/TablePagination';
 
 interface StokMasukViewProps {
   products: Product[];
@@ -176,6 +177,8 @@ export const StokMasukView: React.FC<StokMasukViewProps> = ({
         return matchName || matchRef || matchCsg || matchNotes;
       });
   }, [inTransactions, searchHistory, dateFilterMode, filterDate, filterMonth, filterYear, filterType]);
+
+  const historyPagination = usePagination(stockInHistory, 15);
 
   const handleAddItem = () => {
     setItems((prev) => [...prev, { productId: '', qty: 1 }]);
@@ -986,7 +989,7 @@ export const StokMasukView: React.FC<StokMasukViewProps> = ({
                     </td>
                   </tr>
                 ) : (
-                  stockInHistory.map((tx) => {
+                  historyPagination.paginatedItems.map((tx) => {
                     const isSelected = selectedTxIds.has(tx.id);
                     return (
                       <tr
@@ -1076,6 +1079,17 @@ export const StokMasukView: React.FC<StokMasukViewProps> = ({
               </tbody>
             </table>
           </div>
+          <TablePagination
+            currentPage={historyPagination.currentPage}
+            totalPages={historyPagination.totalPages}
+            totalItems={historyPagination.totalItems}
+            pageSize={historyPagination.pageSize}
+            startIndex={historyPagination.startIndex}
+            endIndex={historyPagination.endIndex}
+            onPageChange={historyPagination.setCurrentPage}
+            onPageSizeChange={historyPagination.setPageSize}
+            itemLabel="transaksi"
+          />
         </div>
       </div>
 

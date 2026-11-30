@@ -26,23 +26,47 @@ import {
   Edit3,
   ShoppingBag,
   TrendingUp,
+  Info,
 } from 'lucide-react';
+import { NavTab } from '../components/Sidebar';
 import { BatchDetailModal } from '../components/BatchDetailModal';
 import { BatchEditModal } from '../components/BatchEditModal';
 import { StockAnalyticsPanel } from '../components/StockAnalyticsPanel';
+import {
+  TransactionDrilldownModal,
+  ReportDrilldownCategory,
+  DRILLDOWN_CATEGORY_META,
+  matchesDrilldownCategory,
+} from '../components/TransactionDrilldownModal';
+import { TablePagination, usePagination } from '../components/TablePagination';
 
 interface LaporanStokViewProps {
   products: Product[];
   transactions: StockTransaction[];
   batches?: ImportBatch[];
+  onNavigateTab?: (tab: NavTab) => void;
   onNavigateToRestock?: (productId: string) => void;
   onRefreshData: () => Promise<void>;
+}
+
+interface DrilldownSelection {
+  productId: string | null; // null = Grand Total across filtered products
+  productName: string;
+  category: ReportDrilldownCategory;
+  displayValue: number;
+}
+
+interface HoverPreviewState extends DrilldownSelection {
+  anchorTop: number;
+  anchorBottom: number;
+  anchorCenterX: number;
 }
 
 export const LaporanStokView: React.FC<LaporanStokViewProps> = ({
   products,
   transactions,
   batches = [],
+  onNavigateTab,
   onNavigateToRestock,
   onRefreshData,
 }) => {
@@ -54,6 +78,8 @@ export const LaporanStokView: React.FC<LaporanStokViewProps> = ({
   const [marketplaceFilter, setMarketplaceFilter] = useState<string>('ALL');
   const [selectedBatchForDetail, setSelectedBatchForDetail] = useState<ImportBatch | null>(null);
   const [batchToEdit, setBatchToEdit] = useState<ImportBatch | null>(null);
+  const [drilldownState, setDrilldownState] = useState<DrilldownSelection | null>(null);
+  const [hoverPreview, setHoverPreview] = useState<HoverPreviewState | null>(null);
 
   // Compute Active Date Range
   const dateRange = useMemo(() => {
@@ -210,6 +236,137 @@ export const LaporanStokView: React.FC<LaporanStokViewProps> = ({
       }
     );
   }, [filteredSummary]);
+
+  // Visible product IDs in current summary filter (keeps Grand Total drilldown 100% consistent)
+  const visibleProductIdSet = useMemo(() => {
+    return new Set(filteredSummary.map((r) => r.productId));
+  }, [filteredSummary]);
+
+  // Filtered batches for Tab 3
+  const filteredBatches = useMemo(() => {
+    if (!search.trim()) return batches;
+    const q = search.toLowerCase();
+    return batches.filter(
+      (b) =>
+        b.id.toLowerCase().includes(q) ||
+        b.fileName.toLowerCase().includes(q) ||
+        b.platform.toLowerCase().includes(q) ||
+        (b.createdBy || '').toLowerCase().includes(q)
+    );
+  }, [batches, search]);
+
+  // Pagination hooks for all 3 report tabs
+  const summaryPagination = usePagination(filteredSummary, 20);
+  const detailPagination = usePagination(periodDetailTransactions, 25);
+  const batchesPagination = usePagination(filteredBatches, 15);
+
+  // Lookup matching transactions in active period for a cell (product + category, or Grand Total + category)
+  const getDrilldownTransactions = (
+    productId: string | null,
+    category: ReportDrilldownCategory
+  ): StockTransaction[] => {
+    return transactions
+      .filter((tx) => tx.date >= dateRange.startDate && tx.date <= dateRange.endDate)
+      .filter((tx) => {
+        if (productId !== null) return tx.productId === productId;
+        return visibleProductIdSet.has(tx.productId);
+      })
+      .filter((tx) => matchesDrilldownCategory(tx, category))
+      .sort((a, b) => {
+        if (b.date !== a.date) return b.date.localeCompare(a.date);
+        return (b.createdAt || '').localeCompare(a.createdAt || '');
+      });
+  };
+
+  // Trigger hover preview positioned relative to viewport (never clipped by overflow-x-auto)
+  const handleCellMouseEnter = (
+    e: React.MouseEvent<HTMLButtonElement>,
+    selection: DrilldownSelection
+  ) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    setHoverPreview({
+      ...selection,
+      anchorTop: rect.top,
+      anchorBottom: rect.bottom,
+      anchorCenterX: rect.left + rect.width / 2,
+    });
+  };
+
+  // Trigger drill-down detail popup modal
+  const handleCellClick = (selection: DrilldownSelection) => {
+    setHoverPreview(null);
+    setDrilldownState(selection);
+  };
+
+  // Transactions for active hover preview
+  const hoverPreviewTransactions = useMemo(() => {
+    if (!hoverPreview) return [];
+    return getDrilldownTransactions(hoverPreview.productId, hoverPreview.category);
+  }, [hoverPreview, transactions, dateRange, visibleProductIdSet]);
+
+  // Transactions & product object for active drill-down modal
+  const drilldownTransactions = useMemo(() => {
+    if (!drilldownState) return [];
+    return getDrilldownTransactions(drilldownState.productId, drilldownState.category);
+  }, [drilldownState, transactions, dateRange, visibleProductIdSet]);
+
+  const drilldownProduct = useMemo(() => {
+    if (!drilldownState || drilldownState.productId === null) return null;
+    return products.find((p) => p.id === drilldownState.productId) || null;
+  }, [drilldownState, products]);
+
+  // Helper to render clickable + hover-preview numeric cells in Summary Table
+  const renderInteractiveMetricCell = (
+    productId: string | null,
+    productName: string,
+    category: ReportDrilldownCategory,
+    value: number,
+    options: {
+      prefix?: '+' | '-' | '';
+      activeColorClass: string;
+      hoverBgClass: string;
+      align?: 'right' | 'center';
+    }
+  ) => {
+    const { prefix = '', activeColorClass, hoverBgClass, align = 'right' } = options;
+
+    if (value === 0) {
+      return (
+        <span className="font-mono tabular-nums font-normal text-slate-300 select-none">
+          0
+        </span>
+      );
+    }
+
+    const formatted =
+      category === 'PENYESUAIAN'
+        ? value > 0
+          ? `+${value.toLocaleString()}`
+          : value.toLocaleString()
+        : `${prefix}${Math.abs(value).toLocaleString()}`;
+
+    const selection: DrilldownSelection = {
+      productId,
+      productName,
+      category,
+      displayValue: value,
+    };
+
+    return (
+      <button
+        type="button"
+        onMouseEnter={(e) => handleCellMouseEnter(e, selection)}
+        onMouseLeave={() => setHoverPreview(null)}
+        onClick={() => handleCellClick(selection)}
+        className={`inline-flex items-center ${
+          align === 'center' ? 'justify-center' : 'justify-end'
+        } px-2 py-1 -my-1 rounded-md font-mono tabular-nums font-bold ${activeColorClass} ${hoverBgClass} hover:underline underline-offset-2 transition-colors duration-150 cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500/40`}
+        title={`Klik untuk lihat rincian ${DRILLDOWN_CATEGORY_META[category].label}`}
+      >
+        {formatted}
+      </button>
+    );
+  };
 
   // Export to Excel
   const handleExportExcel = () => {
@@ -531,7 +688,21 @@ export const LaporanStokView: React.FC<LaporanStokViewProps> = ({
       {/* TAB 1: SUMMARY REPORT TABLE */}
       {activeTab === 'SUMMARY' && (
         <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
-          <div className="overflow-x-auto">
+          <div className="px-4 py-2.5 border-b border-slate-100 bg-slate-50/50 flex items-center justify-between gap-2 text-[11px] text-slate-500">
+            <div className="flex items-center gap-1.5">
+              <Info className="w-3.5 h-3.5 text-blue-500 shrink-0" />
+              <span>
+                Arahkan kursor ke angka mutasi untuk pratinjau cepat, atau <strong>klik angka</strong> untuk melihat detail transaksi dan membuka menu terkait.
+              </span>
+            </div>
+          </div>
+
+          <div
+            className="overflow-x-auto"
+            onScroll={() => {
+              if (hoverPreview) setHoverPreview(null);
+            }}
+          >
             <table className="w-full text-left text-xs">
               <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold uppercase tracking-wider">
                 <tr>
@@ -557,38 +728,76 @@ export const LaporanStokView: React.FC<LaporanStokViewProps> = ({
                     </td>
                   </tr>
                 ) : (
-                  filteredSummary.map((r, idx) => (
+                  summaryPagination.paginatedItems.map((r, idx) => (
                     <tr key={r.productId} className="hover:bg-slate-50/80 transition-colors">
-                      <td className="py-3 px-3 text-slate-400 font-mono text-[11px]">{idx + 1}</td>
+                      <td className="py-3 px-3 text-slate-400 font-mono tabular-nums text-[11px]">
+                        {summaryPagination.startIndex + idx + 1}
+                      </td>
                       <td className="py-3 px-4 font-semibold text-slate-900">{r.productName}</td>
-                      <td className="py-3 px-3 text-right font-mono text-slate-700 bg-slate-50/30">
+                      <td className="py-3 px-3 text-right font-mono tabular-nums text-slate-700 bg-slate-50/30">
                         {r.stokAwal.toLocaleString()}
                       </td>
-                      <td className="py-3 px-3 text-right font-bold text-emerald-600 bg-emerald-50/20">
-                        +{r.stokMasuk.toLocaleString()}
+                      <td className="py-3 px-3 text-right bg-emerald-50/20">
+                        {renderInteractiveMetricCell(r.productId, r.productName, 'MASUK', r.stokMasuk, {
+                          prefix: '+',
+                          activeColorClass: 'text-emerald-600',
+                          hoverBgClass: 'hover:bg-emerald-100/80',
+                        })}
                       </td>
-                      <td className="py-3 px-3 text-right font-bold text-orange-600 bg-orange-50/20">
-                        -{r.keluarShopee.toLocaleString()}
+                      <td className="py-3 px-3 text-right bg-orange-50/20">
+                        {renderInteractiveMetricCell(r.productId, r.productName, 'SHOPEE', r.keluarShopee, {
+                          prefix: '-',
+                          activeColorClass: 'text-orange-600',
+                          hoverBgClass: 'hover:bg-orange-100/80',
+                        })}
                       </td>
-                      <td className="py-3 px-3 text-right font-bold text-slate-800 bg-slate-50/20">
-                        -{r.keluarTikTok.toLocaleString()}
+                      <td className="py-3 px-3 text-right bg-slate-50/20">
+                        {renderInteractiveMetricCell(r.productId, r.productName, 'TIKTOK', r.keluarTikTok, {
+                          prefix: '-',
+                          activeColorClass: 'text-slate-800',
+                          hoverBgClass: 'hover:bg-slate-200/70',
+                        })}
                       </td>
-                      <td className="py-3 px-3 text-right font-bold text-blue-600 bg-blue-50/20">
-                        -{r.keluarPenjualanLain.toLocaleString()}
-                      </td>
-                      <td className="py-3 px-3 text-right font-bold text-purple-600 bg-purple-50/20">
-                        -{r.keluarNonPenjualan.toLocaleString()}
-                      </td>
-                      <td className="py-3 px-3 text-center font-bold">
-                        {r.penyesuaian === 0 ? (
-                          <span className="text-slate-400">0</span>
-                        ) : r.penyesuaian > 0 ? (
-                          <span className="text-blue-600">+{r.penyesuaian}</span>
-                        ) : (
-                          <span className="text-rose-600">{r.penyesuaian}</span>
+                      <td className="py-3 px-3 text-right bg-blue-50/20">
+                        {renderInteractiveMetricCell(
+                          r.productId,
+                          r.productName,
+                          'PENJUALAN_LAIN',
+                          r.keluarPenjualanLain,
+                          {
+                            prefix: '-',
+                            activeColorClass: 'text-blue-600',
+                            hoverBgClass: 'hover:bg-blue-100/80',
+                          }
                         )}
                       </td>
-                      <td className="py-3 px-4 text-right font-extrabold text-blue-900 text-sm bg-blue-50/40">
+                      <td className="py-3 px-3 text-right bg-purple-50/20">
+                        {renderInteractiveMetricCell(
+                          r.productId,
+                          r.productName,
+                          'NON_PENJUALAN',
+                          r.keluarNonPenjualan,
+                          {
+                            prefix: '-',
+                            activeColorClass: 'text-purple-700',
+                            hoverBgClass: 'hover:bg-purple-100/80',
+                          }
+                        )}
+                      </td>
+                      <td className="py-3 px-3 text-center">
+                        {renderInteractiveMetricCell(
+                          r.productId,
+                          r.productName,
+                          'PENYESUAIAN',
+                          r.penyesuaian,
+                          {
+                            activeColorClass: r.penyesuaian > 0 ? 'text-blue-600' : 'text-rose-600',
+                            hoverBgClass: r.penyesuaian > 0 ? 'hover:bg-blue-100/80' : 'hover:bg-rose-100/80',
+                            align: 'center',
+                          }
+                        )}
+                      </td>
+                      <td className="py-3 px-4 text-right font-mono tabular-nums font-extrabold text-blue-900 text-sm bg-blue-50/40">
                         {r.stokAkhir.toLocaleString()}
                       </td>
                     </tr>
@@ -601,22 +810,87 @@ export const LaporanStokView: React.FC<LaporanStokViewProps> = ({
                   <td colSpan={2} className="py-3 px-4 uppercase text-slate-700">
                     Total Gudang Terpusat
                   </td>
-                  <td className="py-3 px-3 text-right font-mono">{totals.stokAwal.toLocaleString()}</td>
-                  <td className="py-3 px-3 text-right text-emerald-700">+{totals.stokMasuk.toLocaleString()}</td>
-                  <td className="py-3 px-3 text-right text-orange-700">-{totals.keluarShopee.toLocaleString()}</td>
-                  <td className="py-3 px-3 text-right text-slate-900">-{totals.keluarTikTok.toLocaleString()}</td>
-                  <td className="py-3 px-3 text-right text-blue-700">-{totals.keluarPenjualanLain.toLocaleString()}</td>
-                  <td className="py-3 px-3 text-right text-purple-700">-{totals.keluarNonPenjualan.toLocaleString()}</td>
-                  <td className="py-3 px-3 text-center">
-                    {totals.penyesuaian > 0 ? `+${totals.penyesuaian}` : totals.penyesuaian}
+                  <td className="py-3 px-3 text-right font-mono tabular-nums">
+                    {totals.stokAwal.toLocaleString()}
                   </td>
-                  <td className="py-3 px-4 text-right text-blue-900 text-sm bg-blue-100/60 font-black">
+                  <td className="py-3 px-3 text-right">
+                    {renderInteractiveMetricCell(null, 'Total Gudang Terpusat', 'MASUK', totals.stokMasuk, {
+                      prefix: '+',
+                      activeColorClass: 'text-emerald-700',
+                      hoverBgClass: 'hover:bg-emerald-200/70',
+                    })}
+                  </td>
+                  <td className="py-3 px-3 text-right">
+                    {renderInteractiveMetricCell(null, 'Total Gudang Terpusat', 'SHOPEE', totals.keluarShopee, {
+                      prefix: '-',
+                      activeColorClass: 'text-orange-700',
+                      hoverBgClass: 'hover:bg-orange-200/70',
+                    })}
+                  </td>
+                  <td className="py-3 px-3 text-right">
+                    {renderInteractiveMetricCell(null, 'Total Gudang Terpusat', 'TIKTOK', totals.keluarTikTok, {
+                      prefix: '-',
+                      activeColorClass: 'text-slate-900',
+                      hoverBgClass: 'hover:bg-slate-200',
+                    })}
+                  </td>
+                  <td className="py-3 px-3 text-right">
+                    {renderInteractiveMetricCell(
+                      null,
+                      'Total Gudang Terpusat',
+                      'PENJUALAN_LAIN',
+                      totals.keluarPenjualanLain,
+                      {
+                        prefix: '-',
+                        activeColorClass: 'text-blue-700',
+                        hoverBgClass: 'hover:bg-blue-200/70',
+                      }
+                    )}
+                  </td>
+                  <td className="py-3 px-3 text-right">
+                    {renderInteractiveMetricCell(
+                      null,
+                      'Total Gudang Terpusat',
+                      'NON_PENJUALAN',
+                      totals.keluarNonPenjualan,
+                      {
+                        prefix: '-',
+                        activeColorClass: 'text-purple-700',
+                        hoverBgClass: 'hover:bg-purple-200/70',
+                      }
+                    )}
+                  </td>
+                  <td className="py-3 px-3 text-center">
+                    {renderInteractiveMetricCell(
+                      null,
+                      'Total Gudang Terpusat',
+                      'PENYESUAIAN',
+                      totals.penyesuaian,
+                      {
+                        activeColorClass: totals.penyesuaian >= 0 ? 'text-blue-700' : 'text-rose-700',
+                        hoverBgClass: 'hover:bg-slate-200',
+                        align: 'center',
+                      }
+                    )}
+                  </td>
+                  <td className="py-3 px-4 text-right font-mono tabular-nums text-blue-900 text-sm bg-blue-100/60 font-black">
                     {totals.stokAkhir.toLocaleString()}
                   </td>
                 </tr>
               </tfoot>
             </table>
           </div>
+          <TablePagination
+            currentPage={summaryPagination.currentPage}
+            totalPages={summaryPagination.totalPages}
+            totalItems={summaryPagination.totalItems}
+            pageSize={summaryPagination.pageSize}
+            startIndex={summaryPagination.startIndex}
+            endIndex={summaryPagination.endIndex}
+            onPageChange={summaryPagination.setCurrentPage}
+            onPageSizeChange={summaryPagination.setPageSize}
+            itemLabel="barang"
+          />
         </div>
       )}
 
@@ -646,7 +920,7 @@ export const LaporanStokView: React.FC<LaporanStokViewProps> = ({
                     </td>
                   </tr>
                 ) : (
-                  periodDetailTransactions.map((tx) => (
+                  detailPagination.paginatedItems.map((tx) => (
                     <tr key={tx.id} className="hover:bg-slate-50/70">
                       <td className="py-2.5 px-3 whitespace-nowrap font-mono text-[11px] text-slate-600">
                         {formatWIBDateDisplay(tx.date)}
@@ -725,6 +999,17 @@ export const LaporanStokView: React.FC<LaporanStokViewProps> = ({
               </tbody>
             </table>
           </div>
+          <TablePagination
+            currentPage={detailPagination.currentPage}
+            totalPages={detailPagination.totalPages}
+            totalItems={detailPagination.totalItems}
+            pageSize={detailPagination.pageSize}
+            startIndex={detailPagination.startIndex}
+            endIndex={detailPagination.endIndex}
+            onPageChange={detailPagination.setCurrentPage}
+            onPageSizeChange={detailPagination.setPageSize}
+            itemLabel="transaksi"
+          />
         </div>
       )}
 
@@ -761,25 +1046,14 @@ export const LaporanStokView: React.FC<LaporanStokViewProps> = ({
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-slate-700">
-                {batches.length === 0 ? (
+                {filteredBatches.length === 0 ? (
                   <tr>
                     <td colSpan={9} className="py-12 text-center text-slate-400">
-                      Belum ada riwayat batch file upload yang tercatat di sistem.
+                      Belum ada riwayat batch file upload yang cocok dengan pencarian.
                     </td>
                   </tr>
                 ) : (
-                  batches
-                    .filter((b) => {
-                      if (!search.trim()) return true;
-                      const q = search.toLowerCase();
-                      return (
-                        b.id.toLowerCase().includes(q) ||
-                        b.fileName.toLowerCase().includes(q) ||
-                        b.platform.toLowerCase().includes(q) ||
-                        (b.createdBy || '').toLowerCase().includes(q)
-                      );
-                    })
-                    .map((b) => (
+                  batchesPagination.paginatedItems.map((b) => (
                       <tr key={b.id} className="hover:bg-slate-50/70 transition-colors">
                         <td className="py-2.5 px-3">
                           <button
@@ -855,6 +1129,17 @@ export const LaporanStokView: React.FC<LaporanStokViewProps> = ({
               </tbody>
             </table>
           </div>
+          <TablePagination
+            currentPage={batchesPagination.currentPage}
+            totalPages={batchesPagination.totalPages}
+            totalItems={batchesPagination.totalItems}
+            pageSize={batchesPagination.pageSize}
+            startIndex={batchesPagination.startIndex}
+            endIndex={batchesPagination.endIndex}
+            onPageChange={batchesPagination.setCurrentPage}
+            onPageSizeChange={batchesPagination.setPageSize}
+            itemLabel="batch"
+          />
         </div>
       )}
 
@@ -864,6 +1149,118 @@ export const LaporanStokView: React.FC<LaporanStokViewProps> = ({
           products={products}
           transactions={transactions}
           onNavigateToRestock={onNavigateToRestock}
+        />
+      )}
+
+      {/* Floating Hover Preview Popover (Presentation Quick Peek) */}
+      {hoverPreview && !drilldownState && (() => {
+        const meta = DRILLDOWN_CATEGORY_META[hoverPreview.category];
+        const popoverWidth = 340;
+        const viewportW = typeof window !== 'undefined' ? window.innerWidth : 1280;
+        const leftPos = Math.max(
+          16,
+          Math.min(hoverPreview.anchorCenterX - popoverWidth / 2, viewportW - popoverWidth - 16)
+        );
+        const showBelow = hoverPreview.anchorTop < 260;
+        const topPos = showBelow ? hoverPreview.anchorBottom + 8 : hoverPreview.anchorTop - 8;
+
+        return (
+          <div
+            className="fixed z-40 pointer-events-none w-[340px] bg-white rounded-xl border border-slate-200 shadow-xl text-xs animate-in fade-in duration-100"
+            style={{
+              left: `${leftPos}px`,
+              top: `${topPos}px`,
+              transform: showBelow ? 'translateY(0)' : 'translateY(-100%)',
+            }}
+          >
+            <div className="px-3.5 py-2.5 border-b border-slate-100 bg-slate-50/80 rounded-t-xl">
+              <div className="flex items-center justify-between gap-2 text-[11px]">
+                <span className={`font-bold ${meta.accentText}`}>{meta.label}</span>
+                <span className="font-mono tabular-nums text-slate-500">
+                  {hoverPreviewTransactions.length} catatan
+                </span>
+              </div>
+              <p className="font-semibold text-slate-900 truncate mt-0.5">
+                {hoverPreview.productName}
+              </p>
+            </div>
+
+            <div className="p-3 space-y-2">
+              {hoverPreviewTransactions.length === 0 ? (
+                <p className="text-[11px] text-slate-400">Tidak ada rincian transaksi.</p>
+              ) : (
+                hoverPreviewTransactions.slice(0, 4).map((tx) => (
+                  <div
+                    key={tx.id}
+                    className="pb-2 last:pb-0 border-b last:border-b-0 border-slate-100"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5 min-w-0 text-[11px]">
+                        <span className="font-mono tabular-nums text-slate-500 shrink-0">
+                          {formatWIBDateDisplay(tx.date)}
+                        </span>
+                        <span aria-hidden="true" className="text-slate-300">·</span>
+                        <span className="font-mono font-semibold text-slate-700 truncate">
+                          {tx.referenceNo || tx.source}
+                        </span>
+                      </div>
+                      <span className={`font-mono tabular-nums font-bold shrink-0 ${meta.accentText}`}>
+                        {tx.direction === 'OUT'
+                          ? `-${tx.qty.toLocaleString()}`
+                          : tx.direction === 'IN'
+                          ? `+${tx.qty.toLocaleString()}`
+                          : tx.qty.toLocaleString()}
+                      </span>
+                    </div>
+                    {hoverPreview.productId === null && (
+                      <p className="text-[11px] font-medium text-slate-800 truncate mt-0.5">
+                        {tx.productName}
+                      </p>
+                    )}
+                    {tx.notes && (
+                      <p className="text-[11px] text-slate-500 line-clamp-1 mt-0.5">
+                        {tx.notes}
+                      </p>
+                    )}
+                  </div>
+                ))
+              )}
+
+              {hoverPreviewTransactions.length > 4 && (
+                <p className="text-[11px] text-slate-400 font-medium pt-0.5">
+                  +{hoverPreviewTransactions.length - 4} transaksi lainnya...
+                </p>
+              )}
+            </div>
+
+            <div className="px-3.5 py-2 border-t border-slate-100 bg-slate-50/60 rounded-b-xl flex items-center justify-between text-[10px] text-slate-500">
+              <span>Klik angka untuk rincian lengkap</span>
+              <span className="font-semibold text-slate-700">{meta.menuLabel} →</span>
+            </div>
+          </div>
+        );
+      })()}
+
+      {/* Drill-Down Detail Modal (Presentation Popup + Direct Link to Menu) */}
+      {drilldownState && (
+        <TransactionDrilldownModal
+          category={drilldownState.category}
+          product={drilldownProduct}
+          displayValue={drilldownState.displayValue}
+          dateRange={dateRange}
+          transactions={drilldownTransactions}
+          batches={batches}
+          onClose={() => setDrilldownState(null)}
+          onNavigateTab={onNavigateTab}
+          onInspectBatch={(batch) => {
+            setDrilldownState(null);
+            setSelectedBatchForDetail(batch);
+          }}
+          onOpenInAuditTab={(prodName, filterCode) => {
+            if (prodName) setSearch(prodName);
+            setMarketplaceFilter(filterCode);
+            setActiveTab('DETAIL');
+          }}
         />
       )}
 

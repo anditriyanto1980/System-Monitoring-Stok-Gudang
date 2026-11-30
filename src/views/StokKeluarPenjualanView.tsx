@@ -37,6 +37,7 @@ import {
 } from 'lucide-react';
 import { BatchDetailModal } from '../components/BatchDetailModal';
 import { BatchEditModal } from '../components/BatchEditModal';
+import { TablePagination, usePagination } from '../components/TablePagination';
 
 interface StokKeluarPenjualanViewProps {
   products: Product[];
@@ -68,6 +69,8 @@ export const StokKeluarPenjualanView: React.FC<StokKeluarPenjualanViewProps> = (
   const generalBatches = useMemo(() => {
     return batches.filter((b) => b.platform === 'PENJUALAN_LAIN' || b.platform === 'PENJUALAN');
   }, [batches]);
+
+  const batchesPagination = usePagination(generalBatches, 15);
 
   // Handle File Select
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -206,6 +209,8 @@ export const StokKeluarPenjualanView: React.FC<StokKeluarPenjualanViewProps> = (
         stockIssues.length === 0,
     };
   }, [parsedRows, productByName, products]);
+
+  const previewPagination = usePagination(analysis.resolvedItems, 20);
 
   // Execute Confirmation
   const handleConfirmImport = async () => {
@@ -455,37 +460,53 @@ export const StokKeluarPenjualanView: React.FC<StokKeluarPenjualanViewProps> = (
               )}
 
               {/* Table */}
-              <div className="flex-1 max-h-56 overflow-y-auto border border-slate-200 rounded-xl">
-                <table className="w-full text-left text-xs">
-                  <thead className="bg-slate-50 sticky top-0 text-slate-600 font-semibold border-b border-slate-200">
-                    <tr>
-                      <th className="py-2 px-3">Baris</th>
-                      <th className="py-2 px-3">Nama Barang File</th>
-                      <th className="py-2 px-3 text-right">Qty</th>
-                      <th className="py-2 px-3 text-center">Status</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {analysis.resolvedItems.map((it, idx) => (
-                      <tr key={idx} className="hover:bg-slate-50">
-                        <td className="py-2 px-3 text-slate-400 font-mono text-[11px]">{it.rowNumber}</td>
-                        <td className="py-2 px-3 font-medium text-slate-800">{it.rawName}</td>
-                        <td className="py-2 px-3 text-right font-bold text-slate-900">{it.qty}</td>
-                        <td className="py-2 px-3 text-center">
-                          {it.error ? (
-                            <span className="text-[10px] font-semibold text-rose-700 bg-rose-50 px-1.5 py-0.5 rounded">
-                              {it.error}
-                            </span>
-                          ) : (
-                            <span className="text-[10px] font-semibold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded">
-                              Valid
-                            </span>
-                          )}
-                        </td>
+              <div className="flex-1 border border-slate-200 rounded-xl overflow-hidden">
+                <div className="max-h-64 overflow-y-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead className="bg-slate-50 sticky top-0 text-slate-600 font-semibold border-b border-slate-200">
+                      <tr>
+                        <th className="py-2 px-3">Baris</th>
+                        <th className="py-2 px-3">Nama Barang File</th>
+                        <th className="py-2 px-3 text-right">Qty</th>
+                        <th className="py-2 px-3 text-center">Status</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {previewPagination.paginatedItems.map((it, idx) => (
+                        <tr key={previewPagination.startIndex + idx} className="hover:bg-slate-50">
+                          <td className="py-2 px-3 text-slate-400 font-mono text-[11px] tabular-nums">
+                            {it.rowNumber}
+                          </td>
+                          <td className="py-2 px-3 font-medium text-slate-800">{it.rawName}</td>
+                          <td className="py-2 px-3 text-right font-bold text-slate-900">{it.qty}</td>
+                          <td className="py-2 px-3 text-center">
+                            {it.error ? (
+                              <span className="text-[10px] font-semibold text-rose-700 bg-rose-50 px-1.5 py-0.5 rounded">
+                                {it.error}
+                              </span>
+                            ) : (
+                              <span className="text-[10px] font-semibold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded">
+                                Valid
+                              </span>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                <TablePagination
+                  currentPage={previewPagination.currentPage}
+                  totalPages={previewPagination.totalPages}
+                  totalItems={previewPagination.totalItems}
+                  pageSize={previewPagination.pageSize}
+                  startIndex={previewPagination.startIndex}
+                  endIndex={previewPagination.endIndex}
+                  onPageChange={previewPagination.setCurrentPage}
+                  onPageSizeChange={previewPagination.setPageSize}
+                  itemLabel="baris"
+                  compact
+                />
               </div>
 
               {/* Action */}
@@ -550,7 +571,7 @@ export const StokKeluarPenjualanView: React.FC<StokKeluarPenjualanViewProps> = (
                   </td>
                 </tr>
               ) : (
-                generalBatches.map((b) => (
+                batchesPagination.paginatedItems.map((b) => (
                   <tr key={b.id} className="hover:bg-slate-50/70 transition-colors">
                     <td className="py-2.5 px-3">
                       <button
@@ -616,6 +637,17 @@ export const StokKeluarPenjualanView: React.FC<StokKeluarPenjualanViewProps> = (
             </tbody>
           </table>
         </div>
+        <TablePagination
+          currentPage={batchesPagination.currentPage}
+          totalPages={batchesPagination.totalPages}
+          totalItems={batchesPagination.totalItems}
+          pageSize={batchesPagination.pageSize}
+          startIndex={batchesPagination.startIndex}
+          endIndex={batchesPagination.endIndex}
+          onPageChange={batchesPagination.setCurrentPage}
+          onPageSizeChange={batchesPagination.setPageSize}
+          itemLabel="batch"
+        />
       </div>
 
       {/* Confirmation Modal: Delete Single Batch */}

@@ -45,6 +45,7 @@ import {
 } from 'lucide-react';
 import { BatchDetailModal } from '../components/BatchDetailModal';
 import { BatchEditModal } from '../components/BatchEditModal';
+import { TablePagination, usePagination } from '../components/TablePagination';
 
 interface StokKeluarMarketplaceViewProps {
   products: Product[];
@@ -87,6 +88,8 @@ export const StokKeluarMarketplaceView: React.FC<StokKeluarMarketplaceViewProps>
   const platformBatches = useMemo(() => {
     return batches.filter((b) => b.platform === platform);
   }, [batches, platform]);
+
+  const batchesPagination = usePagination(platformBatches, 15);
 
   // Handle File Select
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -258,6 +261,8 @@ export const StokKeluarMarketplaceView: React.FC<StokKeluarMarketplaceViewProps>
         stockIssues.length === 0,
     };
   }, [parsedRows, productByName, aliasMap, inlineMappings, products]);
+
+  const previewPagination = usePagination(analysis.resolvedItems, 20);
 
   // Handle saving an inline alias mapping permanently
   const handleSaveInlineMapping = async (rawName: string, targetProductId: string) => {
@@ -686,47 +691,63 @@ export const StokKeluarMarketplaceView: React.FC<StokKeluarMarketplaceViewProps>
               )}
 
               {/* Preview Rows Table */}
-              <div className="flex-1 max-h-56 overflow-y-auto border border-slate-200 rounded-xl">
-                <table className="w-full text-left text-xs">
-                  <thead className="bg-slate-50 sticky top-0 text-slate-600 font-semibold border-b border-slate-200">
-                    <tr>
-                      <th className="py-2 px-3">No</th>
-                      <th className="py-2 px-3">Nama Produk File</th>
-                      <th className="py-2 px-3">Master Barang Gudang</th>
-                      <th className="py-2 px-3 text-right">Qty</th>
-                      <th className="py-2 px-3 text-center">Status</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {analysis.resolvedItems.map((it, idx) => (
-                      <tr key={idx} className="hover:bg-slate-50">
-                        <td className="py-2 px-3 text-slate-400 font-mono text-[11px]">{idx + 1}</td>
-                        <td className="py-2 px-3 font-medium text-slate-800">{it.rawName}</td>
-                        <td className="py-2 px-3 text-slate-700 font-medium">
-                          {it.matchedProduct ? (
-                            it.matchedProduct.name
-                          ) : (
-                            <span className="text-amber-600 font-semibold italic text-[11px]">
-                              Belum terpetakan
-                            </span>
-                          )}
-                        </td>
-                        <td className="py-2 px-3 text-right font-bold text-slate-900">{it.qty}</td>
-                        <td className="py-2 px-3 text-center">
-                          {it.error ? (
-                            <span className="text-[10px] font-semibold text-rose-700 bg-rose-50 px-1.5 py-0.5 rounded">
-                              {it.error}
-                            </span>
-                          ) : (
-                            <span className="text-[10px] font-semibold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded">
-                              Cocok
-                            </span>
-                          )}
-                        </td>
+              <div className="flex-1 border border-slate-200 rounded-xl overflow-hidden">
+                <div className="max-h-64 overflow-y-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead className="bg-slate-50 sticky top-0 text-slate-600 font-semibold border-b border-slate-200">
+                      <tr>
+                        <th className="py-2 px-3">No</th>
+                        <th className="py-2 px-3">Nama Produk File</th>
+                        <th className="py-2 px-3">Master Barang Gudang</th>
+                        <th className="py-2 px-3 text-right">Qty</th>
+                        <th className="py-2 px-3 text-center">Status</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {previewPagination.paginatedItems.map((it, idx) => (
+                        <tr key={previewPagination.startIndex + idx} className="hover:bg-slate-50">
+                          <td className="py-2 px-3 text-slate-400 font-mono text-[11px] tabular-nums">
+                            {previewPagination.startIndex + idx + 1}
+                          </td>
+                          <td className="py-2 px-3 font-medium text-slate-800">{it.rawName}</td>
+                          <td className="py-2 px-3 text-slate-700 font-medium">
+                            {it.matchedProduct ? (
+                              it.matchedProduct.name
+                            ) : (
+                              <span className="text-amber-600 font-semibold italic text-[11px]">
+                                Belum terpetakan
+                              </span>
+                            )}
+                          </td>
+                          <td className="py-2 px-3 text-right font-bold text-slate-900">{it.qty}</td>
+                          <td className="py-2 px-3 text-center">
+                            {it.error ? (
+                              <span className="text-[10px] font-semibold text-rose-700 bg-rose-50 px-1.5 py-0.5 rounded">
+                                {it.error}
+                              </span>
+                            ) : (
+                              <span className="text-[10px] font-semibold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded">
+                                Cocok
+                              </span>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                <TablePagination
+                  currentPage={previewPagination.currentPage}
+                  totalPages={previewPagination.totalPages}
+                  totalItems={previewPagination.totalItems}
+                  pageSize={previewPagination.pageSize}
+                  startIndex={previewPagination.startIndex}
+                  endIndex={previewPagination.endIndex}
+                  onPageChange={previewPagination.setCurrentPage}
+                  onPageSizeChange={previewPagination.setPageSize}
+                  itemLabel="baris"
+                  compact
+                />
               </div>
 
               {/* Footer Confirmation */}
@@ -889,7 +910,7 @@ export const StokKeluarMarketplaceView: React.FC<StokKeluarMarketplaceViewProps>
                   </td>
                 </tr>
               ) : (
-                platformBatches.map((b) => (
+                batchesPagination.paginatedItems.map((b) => (
                   <tr key={b.id} className="hover:bg-slate-50/70 transition-colors">
                     <td className="py-2.5 px-3">
                       <button
@@ -955,6 +976,17 @@ export const StokKeluarMarketplaceView: React.FC<StokKeluarMarketplaceViewProps>
             </tbody>
           </table>
         </div>
+        <TablePagination
+          currentPage={batchesPagination.currentPage}
+          totalPages={batchesPagination.totalPages}
+          totalItems={batchesPagination.totalItems}
+          pageSize={batchesPagination.pageSize}
+          startIndex={batchesPagination.startIndex}
+          endIndex={batchesPagination.endIndex}
+          onPageChange={batchesPagination.setCurrentPage}
+          onPageSizeChange={batchesPagination.setPageSize}
+          itemLabel="batch"
+        />
       </div>
 
       {/* Confirmation Modal: Delete Daily Report by Date */}

@@ -23,6 +23,7 @@ import {
   AlertTriangle,
 } from 'lucide-react';
 import { ProductCombobox } from '../components/ProductCombobox';
+import { TablePagination, usePagination } from '../components/TablePagination';
 
 interface StokKeluarNonPenjualanViewProps {
   products: Product[];
@@ -112,6 +113,8 @@ export const StokKeluarNonPenjualanView: React.FC<StokKeluarNonPenjualanViewProp
       return matchSo || matchNotes || matchItems;
     });
   }, [transactions, searchQuery]);
+
+  const soPagination = usePagination(groupedSoRecords, 15);
 
   const handleAddItem = () => {
     setItems((prev) => [...prev, { productId: '', qty: 1 }]);
@@ -559,7 +562,7 @@ export const StokKeluarNonPenjualanView: React.FC<StokKeluarNonPenjualanViewProp
                     </td>
                   </tr>
                 ) : (
-                  groupedSoRecords.map((rec) => {
+                  soPagination.paginatedItems.map((rec) => {
                     const totalQty = rec.items.reduce((sum, it) => sum + it.qty, 0);
                     return (
                       <tr key={rec.soNumber} className="hover:bg-slate-50/70">
@@ -610,6 +613,17 @@ export const StokKeluarNonPenjualanView: React.FC<StokKeluarNonPenjualanViewProp
               </tbody>
             </table>
           </div>
+          <TablePagination
+            currentPage={soPagination.currentPage}
+            totalPages={soPagination.totalPages}
+            totalItems={soPagination.totalItems}
+            pageSize={soPagination.pageSize}
+            startIndex={soPagination.startIndex}
+            endIndex={soPagination.endIndex}
+            onPageChange={soPagination.setCurrentPage}
+            onPageSizeChange={soPagination.setPageSize}
+            itemLabel="SO"
+          />
         </div>
       </div>
 

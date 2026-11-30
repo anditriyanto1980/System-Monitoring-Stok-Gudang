@@ -12,6 +12,7 @@ import {
 import { parseExcelOrCsv, downloadMasterTemplate, ParsedRow } from '../utils/exportImport';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../components/NotificationToast';
+import { TablePagination, usePagination } from '../components/TablePagination';
 import {
   Plus,
   Upload,
@@ -47,6 +48,7 @@ export const MasterBarangView: React.FC<MasterBarangViewProps> = ({
 
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'ACTIVE' | 'INACTIVE'>('ALL');
+  const [stockFilter, setStockFilter] = useState<'IN_STOCK' | 'EMPTY' | 'ALL'>('IN_STOCK');
 
   // Manual Add Modal State
   const [showAddModal, setShowAddModal] = useState(false);
@@ -88,31 +90,45 @@ export const MasterBarangView: React.FC<MasterBarangViewProps> = ({
   const [confirmInput, setConfirmInput] = useState<string>('');
   const [isDeleting, setIsDeleting] = useState<boolean>(false);
 
-  // Filtered products
+  const emptyStockCount = useMemo(
+    () => products.filter((p) => p.currentStock <= 0).length,
+    [products]
+  );
+  const inStockCount = products.length - emptyStockCount;
+
+  // Filtered products (automatically hides 0 stock by default, filterable to show 0 stock)
   const filteredProducts = useMemo(() => {
     return products.filter((p) => {
-      const matchSearch = p.name.toLowerCase().includes(search.toLowerCase());
+      const matchSearch =
+        p.name.toLowerCase().includes(search.toLowerCase()) ||
+        p.id.toLowerCase().includes(search.toLowerCase());
       if (!matchSearch) return false;
-      if (statusFilter === 'ACTIVE') return p.isActive;
-      if (statusFilter === 'INACTIVE') return !p.isActive;
+      if (statusFilter === 'ACTIVE' && !p.isActive) return false;
+      if (statusFilter === 'INACTIVE' && p.isActive) return false;
+      if (stockFilter === 'IN_STOCK' && p.currentStock <= 0) return false;
+      if (stockFilter === 'EMPTY' && p.currentStock > 0) return false;
       return true;
     });
-  }, [products, search, statusFilter]);
+  }, [products, search, statusFilter, stockFilter]);
 
-  // Select all state for current filtered view
+  // Paginate filtered products
+  const productPagination = usePagination(filteredProducts, 20);
+  const paginatedProducts = productPagination.paginatedItems;
+
+  // Select all state for current visible page
   const isAllFilteredSelected = useMemo(() => {
     return (
-      filteredProducts.length > 0 &&
-      filteredProducts.every((p) => selectedIds.has(p.id))
+      paginatedProducts.length > 0 &&
+      paginatedProducts.every((p) => selectedIds.has(p.id))
     );
-  }, [filteredProducts, selectedIds]);
+  }, [paginatedProducts, selectedIds]);
 
   const isSomeFilteredSelected = useMemo(() => {
     return (
-      filteredProducts.some((p) => selectedIds.has(p.id)) &&
+      paginatedProducts.some((p) => selectedIds.has(p.id)) &&
       !isAllFilteredSelected
     );
-  }, [filteredProducts, selectedIds, isAllFilteredSelected]);
+  }, [paginatedProducts, selectedIds, isAllFilteredSelected]);
 
   // Toggle selection for a single product
   const handleToggleSelect = (id: string) => {
@@ -127,20 +143,18 @@ export const MasterBarangView: React.FC<MasterBarangViewProps> = ({
     });
   };
 
-  // Toggle select all filtered products
+  // Toggle select all products on current page
   const handleToggleSelectAllFiltered = () => {
     if (isAllFilteredSelected) {
-      // Deselect all filtered
       setSelectedIds((prev) => {
         const next = new Set(prev);
-        filteredProducts.forEach((p) => next.delete(p.id));
+        paginatedProducts.forEach((p) => next.delete(p.id));
         return next;
       });
     } else {
-      // Select all filtered
       setSelectedIds((prev) => {
         const next = new Set(prev);
-        filteredProducts.forEach((p) => next.add(p.id));
+        paginatedProducts.forEach((p) => next.add(p.id));
         return next;
       });
     }
@@ -257,12 +271,16 @@ export const MasterBarangView: React.FC<MasterBarangViewProps> = ({
 
     try {
       setIsSubmittingAdd(true);
+      const openingQty = Number(addOpeningStock) || 0;
       await createProductManual(
         addName,
-        Number(addOpeningStock) || 0,
+        openingQty,
         Number(addMinStock) || 0,
         user.email || 'Staf Gudang'
       );
+      if (openingQty <= 0 && stockFilter === 'IN_STOCK') {
+        setStockFilter('ALL');
+      }
       showToast('success', 'Barang Berhasil Ditambahkan', `"${addName}" telah didaftarkan.`);
       setShowAddModal(false);
       setAddName('');
@@ -569,8 +587,17 @@ export const MasterBarangView: React.FC<MasterBarangViewProps> = ({
           />
         </div>
 
-        <div className="flex items-center gap-2 w-full sm:w-auto">
+        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
           <Filter className="w-4 h-4 text-slate-400 shrink-0" />
+          <select
+            value={stockFilter}
+            onChange={(e) => setStockFilter(e.target.value as 'IN_STOCK' | 'EMPTY' | 'ALL')}
+            className="text-xs bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 focus:outline-hidden text-slate-700 font-medium"
+          >
+            <option value="IN_STOCK">Stok Tersedia (&gt; 0) ({inStockCount})</option>
+            <option value="EMPTY">Stok Habis / 0 ({emptyStockCount})</option>
+            <option value="ALL">Semua Stok ({products.length})</option>
+          </select>
           <select
             value={statusFilter}
             onChange={(e: any) => setStatusFilter(e.target.value)}
@@ -580,11 +607,67 @@ export const MasterBarangView: React.FC<MasterBarangViewProps> = ({
             <option value="ACTIVE">Hanya Aktif</option>
             <option value="INACTIVE">Hanya Nonaktif</option>
           </select>
-          <span className="text-xs text-slate-500 whitespace-nowrap pl-2">
-            Total: <strong>{filteredProducts.length}</strong> barang
+          <span className="text-xs text-slate-500 whitespace-nowrap pl-1">
+            Total: <strong className="tabular-nums">{filteredProducts.length}</strong> barang
           </span>
         </div>
       </div>
+
+      {/* Out-of-stock reminder strip */}
+      {emptyStockCount > 0 && (
+        <div className="bg-rose-50/80 border border-rose-200 rounded-xl px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+          <div className="flex items-start sm:items-center gap-2.5 text-rose-900">
+            <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5 sm:mt-0" />
+            <p className="leading-relaxed">
+              {stockFilter === 'EMPTY' ? (
+                <>
+                  Menampilkan <strong className="font-mono tabular-nums">{emptyStockCount} barang</strong> dengan{' '}
+                  <strong>stok 0 (habis)</strong>. Anda tetap dapat mengedit qty atau data master barang di sini.
+                </>
+              ) : stockFilter === 'ALL' ? (
+                <>
+                  Pengingat: Terdapat <strong className="font-mono tabular-nums">{emptyStockCount} barang</strong> bersaldo{' '}
+                  <strong>0</strong> yang ikut tampil dalam daftar master barang.
+                </>
+              ) : (
+                <>
+                  Pengingat Stok Habis: Terdapat{' '}
+                  <strong className="font-mono tabular-nums">{emptyStockCount} barang</strong> bersaldo{' '}
+                  <strong>0</strong> yang disembunyikan otomatis dari daftar (data tetap tersimpan).
+                </>
+              )}
+            </p>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            {stockFilter !== 'EMPTY' ? (
+              <button
+                type="button"
+                onClick={() => setStockFilter('EMPTY')}
+                className="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-semibold transition-colors whitespace-nowrap cursor-pointer"
+              >
+                Lihat Stok 0 ({emptyStockCount})
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setStockFilter('IN_STOCK')}
+                className="px-3 py-1.5 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 font-semibold transition-colors whitespace-nowrap cursor-pointer"
+              >
+                Sembunyikan Stok 0
+              </button>
+            )}
+            {stockFilter !== 'ALL' && (
+              <button
+                type="button"
+                onClick={() => setStockFilter('ALL')}
+                className="px-3 py-1.5 rounded-lg bg-white hover:bg-rose-100/60 text-rose-700 border border-rose-200 font-semibold transition-colors whitespace-nowrap cursor-pointer"
+              >
+                Tampilkan Semua
+              </button>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Product Table */}
       <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
@@ -622,7 +705,7 @@ export const MasterBarangView: React.FC<MasterBarangViewProps> = ({
                   </td>
                 </tr>
               ) : (
-                filteredProducts.map((p, idx) => (
+                paginatedProducts.map((p, idx) => (
                   <tr
                     key={p.id}
                     className={`transition-colors ${
@@ -640,7 +723,9 @@ export const MasterBarangView: React.FC<MasterBarangViewProps> = ({
                         className="w-4 h-4 rounded text-blue-600 border-slate-300 focus:ring-blue-500 cursor-pointer"
                       />
                     </td>
-                    <td className="py-3 px-3 text-slate-400">{idx + 1}</td>
+                    <td className="py-3 px-3 text-slate-400 font-mono tabular-nums">
+                      {productPagination.startIndex + idx + 1}
+                    </td>
                     <td className="py-3 px-4 font-mono text-[11px] text-slate-500">{p.id}</td>
                     <td className="py-3 px-4 font-medium text-slate-900">
                       {p.name}
@@ -749,6 +834,17 @@ export const MasterBarangView: React.FC<MasterBarangViewProps> = ({
             </tbody>
           </table>
         </div>
+        <TablePagination
+          currentPage={productPagination.currentPage}
+          totalPages={productPagination.totalPages}
+          totalItems={productPagination.totalItems}
+          pageSize={productPagination.pageSize}
+          startIndex={productPagination.startIndex}
+          endIndex={productPagination.endIndex}
+          onPageChange={productPagination.setCurrentPage}
+          onPageSizeChange={productPagination.setPageSize}
+          itemLabel="barang"
+        />
       </div>
 
       {/* Manual Add Modal */}

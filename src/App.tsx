@@ -26,7 +26,7 @@ import { StokMasukView } from './views/StokMasukView';
 import { StokKeluarNonPenjualanView } from './views/StokKeluarNonPenjualanView';
 import { StokKeluarPenjualanView } from './views/StokKeluarPenjualanView';
 import { StokKeluarMarketplaceView } from './views/StokKeluarMarketplaceView';
-import { StokTerkiniView } from './views/StokTerkiniView';
+import { StokTerkiniView, StockStatusFilter } from './views/StokTerkiniView';
 import { StokOpnameView } from './views/StokOpnameView';
 import { LaporanStokView } from './views/LaporanStokView';
 import { PengaturanView } from './views/PengaturanView';
@@ -39,6 +39,7 @@ function WarehouseApp() {
   const [currentTab, setCurrentTab] = useState<NavTab>('dashboard');
   const [isOpenMobile, setIsOpenMobile] = useState<boolean>(false);
   const [restockProductId, setRestockProductId] = useState<string | null>(null);
+  const [stokTerkiniInitialFilter, setStokTerkiniInitialFilter] = useState<StockStatusFilter>('IN_STOCK');
 
   // Core Data
   const [products, setProducts] = useState<Product[]>([]);
@@ -78,12 +79,23 @@ function WarehouseApp() {
     loadData();
   }, [loadData]);
 
-  // Low stock counter for sidebar badge
+  // Low stock & out-of-stock counters for sidebar reminder badge
   const lowStockCount = useMemo(() => {
     return products.filter(
       (p) => p.currentStock > 0 && p.minStock && p.currentStock <= p.minStock
     ).length;
   }, [products]);
+
+  const outOfStockCount = useMemo(() => {
+    return products.filter((p) => p.isActive && p.currentStock <= 0).length;
+  }, [products]);
+
+  const handleSelectTab = (tab: NavTab) => {
+    if (tab === 'stok-terkini') {
+      setStokTerkiniInitialFilter('IN_STOCK');
+    }
+    setCurrentTab(tab);
+  };
 
   // Page titles
   const tabTitles: Record<NavTab, string> = {
@@ -105,10 +117,11 @@ function WarehouseApp() {
         {/* Sidebar */}
         <Sidebar
           currentTab={currentTab}
-          onSelectTab={setCurrentTab}
+          onSelectTab={handleSelectTab}
           isOpenMobile={isOpenMobile}
           onCloseMobile={() => setIsOpenMobile(false)}
           lowStockCount={lowStockCount}
+          outOfStockCount={outOfStockCount}
         />
 
         {/* Content Wrapper */}
@@ -135,10 +148,14 @@ function WarehouseApp() {
                   <DashboardView
                     products={products}
                     transactions={transactions}
-                    onNavigateTab={setCurrentTab}
+                    onNavigateTab={handleSelectTab}
                     onNavigateToRestock={(pId) => {
                       setRestockProductId(pId);
                       setCurrentTab('stok-masuk');
+                    }}
+                    onOpenEmptyStock={() => {
+                      setStokTerkiniInitialFilter('EMPTY');
+                      setCurrentTab('stok-terkini');
                     }}
                     onRefreshData={loadData}
                   />
@@ -189,6 +206,11 @@ function WarehouseApp() {
                     products={products}
                     transactions={transactions}
                     onRefreshData={loadData}
+                    initialStatusFilter={stokTerkiniInitialFilter}
+                    onNavigateToRestock={(pId) => {
+                      setRestockProductId(pId);
+                      setCurrentTab('stok-masuk');
+                    }}
                   />
                 )}
 
@@ -205,6 +227,7 @@ function WarehouseApp() {
                     products={products}
                     transactions={transactions}
                     batches={batches}
+                    onNavigateTab={setCurrentTab}
                     onNavigateToRestock={(pId) => {
                       setRestockProductId(pId);
                       setCurrentTab('stok-masuk');
