@@ -131,30 +131,18 @@ export const LaporanStokView: React.FC<LaporanStokViewProps> = ({
       let keluarTikTok = 0;
       let keluarPenjualanLain = 0;
       let keluarNonPenjualan = 0;
-      let penyesuaian = 0;
-
-      let runningInPeriod = stokAwal;
 
       for (const tx of periodTx) {
         if (tx.type === 'SALDO_AWAL' || tx.type === 'MASUK' || tx.type === 'RETUR') {
           stokMasuk += tx.qty;
-          runningInPeriod += tx.qty;
         } else if (tx.type === 'KELUAR_SHOPEE') {
           keluarShopee += tx.qty;
-          runningInPeriod -= tx.qty;
         } else if (tx.type === 'KELUAR_TIKTOK') {
           keluarTikTok += tx.qty;
-          runningInPeriod -= tx.qty;
         } else if (tx.type === 'KELUAR_PENJUALAN') {
           keluarPenjualanLain += tx.qty;
-          runningInPeriod -= tx.qty;
         } else if (tx.type === 'KELUAR_NON_PENJUALAN') {
           keluarNonPenjualan += tx.qty;
-          runningInPeriod -= tx.qty;
-        } else if (tx.type === 'PENYESUAIAN_OPNAME') {
-          const delta = tx.balanceAfter - runningInPeriod;
-          penyesuaian += delta;
-          runningInPeriod = tx.balanceAfter;
         }
       }
 
@@ -164,8 +152,7 @@ export const LaporanStokView: React.FC<LaporanStokViewProps> = ({
         keluarShopee -
         keluarTikTok -
         keluarPenjualanLain -
-        keluarNonPenjualan +
-        penyesuaian;
+        keluarNonPenjualan;
 
       report.push({
         productId: p.id,
@@ -176,7 +163,6 @@ export const LaporanStokView: React.FC<LaporanStokViewProps> = ({
         keluarTikTok,
         keluarPenjualanLain,
         keluarNonPenjualan,
-        penyesuaian,
         stokAkhir,
       });
     });
@@ -221,7 +207,6 @@ export const LaporanStokView: React.FC<LaporanStokViewProps> = ({
         keluarTikTok: acc.keluarTikTok + cur.keluarTikTok,
         keluarPenjualanLain: acc.keluarPenjualanLain + cur.keluarPenjualanLain,
         keluarNonPenjualan: acc.keluarNonPenjualan + cur.keluarNonPenjualan,
-        penyesuaian: acc.penyesuaian + cur.penyesuaian,
         stokAkhir: acc.stokAkhir + cur.stokAkhir,
       }),
       {
@@ -231,7 +216,6 @@ export const LaporanStokView: React.FC<LaporanStokViewProps> = ({
         keluarTikTok: 0,
         keluarPenjualanLain: 0,
         keluarNonPenjualan: 0,
-        penyesuaian: 0,
         stokAkhir: 0,
       }
     );
@@ -380,7 +364,6 @@ export const LaporanStokView: React.FC<LaporanStokViewProps> = ({
         'TikTok Shop': r.keluarTikTok,
         'Penjualan Lainnya': r.keluarPenjualanLain,
         'Non-Penjualan': r.keluarNonPenjualan,
-        'Penyesuaian Opname': r.penyesuaian,
         'Stok Akhir': r.stokAkhir,
       }));
       exportToExcel(data, 'RingkasanStok', `Laporan_Stok_${period}_${Date.now()}`);
@@ -413,7 +396,6 @@ export const LaporanStokView: React.FC<LaporanStokViewProps> = ({
         'TikTok Shop': r.keluarTikTok,
         'Penjualan Lainnya': r.keluarPenjualanLain,
         'Non-Penjualan': r.keluarNonPenjualan,
-        'Penyesuaian Opname': r.penyesuaian,
         'Stok Akhir': r.stokAkhir,
       }));
       exportToCSV(data, `Laporan_Stok_${period}_${Date.now()}`);
@@ -445,7 +427,6 @@ export const LaporanStokView: React.FC<LaporanStokViewProps> = ({
         'TikTok',
         'Penjualan Lain',
         'Non-Penjualan',
-        'Penyesuaian',
         'Stok Akhir',
       ];
       const rows = filteredSummary.map((r, i) => [
@@ -457,7 +438,6 @@ export const LaporanStokView: React.FC<LaporanStokViewProps> = ({
         r.keluarTikTok,
         r.keluarPenjualanLain,
         r.keluarNonPenjualan,
-        r.penyesuaian > 0 ? `+${r.penyesuaian}` : r.penyesuaian,
         r.stokAkhir,
       ]);
 
@@ -471,7 +451,6 @@ export const LaporanStokView: React.FC<LaporanStokViewProps> = ({
         totals.keluarTikTok,
         totals.keluarPenjualanLain,
         totals.keluarNonPenjualan,
-        totals.penyesuaian > 0 ? `+${totals.penyesuaian}` : totals.penyesuaian,
         totals.stokAkhir,
       ]);
 
@@ -521,7 +500,7 @@ export const LaporanStokView: React.FC<LaporanStokViewProps> = ({
         <div>
           <h2 className="text-xl font-bold text-slate-800">Laporan Stok Gudang</h2>
           <p className="text-xs text-slate-500 mt-0.5">
-            Laporan lengkap pergerakan persediaan: Saldo Awal + Masuk - Shopee - TikTok - Lainnya - Non-Penjualan + Penyesuaian = Stok Akhir
+            Laporan lengkap pergerakan persediaan: Saldo Awal + Masuk - Shopee - TikTok - Lainnya - Non-Penjualan = Stok Akhir
           </p>
         </div>
         {activeTab !== 'ANALYTICS' && (
@@ -714,7 +693,6 @@ export const LaporanStokView: React.FC<LaporanStokViewProps> = ({
                   <th className="py-3 px-3 text-right text-slate-900 bg-slate-100/40">TikTok</th>
                   <th className="py-3 px-3 text-right text-blue-700 bg-blue-50/40">Lainnya</th>
                   <th className="py-3 px-3 text-right text-purple-700 bg-purple-50/40">Non-Penjualan</th>
-                  <th className="py-3 px-3 text-center">Penyesuaian</th>
                   <th className="py-3 px-4 text-right bg-blue-50/80 font-bold text-blue-900">
                     Stok Akhir
                   </th>
@@ -723,7 +701,7 @@ export const LaporanStokView: React.FC<LaporanStokViewProps> = ({
               <tbody className="divide-y divide-slate-100 text-slate-700">
                 {filteredSummary.length === 0 ? (
                   <tr>
-                    <td colSpan={10} className="py-12 text-center text-slate-400">
+                    <td colSpan={9} className="py-12 text-center text-slate-400">
                       Tidak ada data untuk periode ini.
                     </td>
                   </tr>
@@ -781,19 +759,6 @@ export const LaporanStokView: React.FC<LaporanStokViewProps> = ({
                             prefix: '-',
                             activeColorClass: 'text-purple-700',
                             hoverBgClass: 'hover:bg-purple-100/80',
-                          }
-                        )}
-                      </td>
-                      <td className="py-3 px-3 text-center">
-                        {renderInteractiveMetricCell(
-                          r.productId,
-                          r.productName,
-                          'PENYESUAIAN',
-                          r.penyesuaian,
-                          {
-                            activeColorClass: r.penyesuaian > 0 ? 'text-blue-600' : 'text-rose-600',
-                            hoverBgClass: r.penyesuaian > 0 ? 'hover:bg-blue-100/80' : 'hover:bg-rose-100/80',
-                            align: 'center',
                           }
                         )}
                       </td>
@@ -857,19 +822,6 @@ export const LaporanStokView: React.FC<LaporanStokViewProps> = ({
                         prefix: '-',
                         activeColorClass: 'text-purple-700',
                         hoverBgClass: 'hover:bg-purple-200/70',
-                      }
-                    )}
-                  </td>
-                  <td className="py-3 px-3 text-center">
-                    {renderInteractiveMetricCell(
-                      null,
-                      'Total Gudang Terpusat',
-                      'PENYESUAIAN',
-                      totals.penyesuaian,
-                      {
-                        activeColorClass: totals.penyesuaian >= 0 ? 'text-blue-700' : 'text-rose-700',
-                        hoverBgClass: 'hover:bg-slate-200',
-                        align: 'center',
                       }
                     )}
                   </td>

@@ -100,6 +100,5 @@ export interface ReportItemSummary {
   keluarTikTok: number;
   keluarPenjualanLain: number;
   keluarNonPenjualan: number;
-  penyesuaian: number;
   stokAkhir: number;
 }
