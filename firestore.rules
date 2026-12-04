@@ -19,6 +19,7 @@ service cloud.firestore {
         && data.id is string && data.id.size() <= 128
         && data.name is string && data.name.size() > 0 && data.name.size() <= 200
         && data.normalizedName is string && data.normalizedName.size() > 0 && data.normalizedName.size() <= 200
+        && (!('barcode' in data) || (data.barcode is string && data.barcode.size() <= 128))
         && data.currentStock is number
         && data.isActive is bool;
     }

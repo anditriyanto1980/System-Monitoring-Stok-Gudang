@@ -8,6 +8,7 @@
         "id": { "type": "string", "maxLength": 128 },
         "name": { "type": "string", "maxLength": 200 },
         "normalizedName": { "type": "string", "maxLength": 200 },
+        "barcode": { "type": "string", "maxLength": 128 },
         "currentStock": { "type": "number" },
         "minStock": { "type": "number" },
         "isActive": { "type": "boolean" },

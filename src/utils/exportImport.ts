@@ -69,6 +69,7 @@ export interface ParsedRow {
   rowNumber: number;
   rawName: string;
   qty: number;
+  barcode?: string;
   orderId?: string;
   raw: Record<string, any>;
   error?: string;
@@ -93,6 +94,7 @@ export async function parseExcelOrCsv(file: File): Promise<ParsedRow[]> {
     const keys = Object.keys(row);
     let nameVal = '';
     let qtyVal: any = null;
+    let barcodeVal = '';
     let orderIdVal = '';
 
     for (const k of keys) {
@@ -101,6 +103,8 @@ export async function parseExcelOrCsv(file: File): Promise<ParsedRow[]> {
         nameVal = String(row[k] || '').trim();
       } else if (['qty', 'jumlah', 'quantity', 'kuantitas', 'stok', 'total qty'].includes(cleanK)) {
         qtyVal = row[k];
+      } else if (['barcode', 'kode barcode', 'sku', 'ean', 'kode barang', 'upc'].includes(cleanK)) {
+        barcodeVal = String(row[k] || '').trim();
       } else if (['order id', 'no pesanan', 'nomor pesanan', 'id pesanan', 'order_id'].includes(cleanK)) {
         orderIdVal = String(row[k] || '').trim();
       }
@@ -134,6 +138,7 @@ export async function parseExcelOrCsv(file: File): Promise<ParsedRow[]> {
       rowNumber: idx + 2, // 1-indexed, header is row 1
       rawName: nameVal,
       qty: parsedQty,
+      barcode: barcodeVal || undefined,
       orderId: orderIdVal || undefined,
       raw: row,
       error,
@@ -145,9 +150,9 @@ export async function parseExcelOrCsv(file: File): Promise<ParsedRow[]> {
 
 export function downloadMasterTemplate(type: 'xlsx' | 'csv') {
   const sample = [
-    { 'Nama Barang': 'Produk A - Serum 30ml', 'Qty': 100 },
-    { 'Nama Barang': 'Produk B - Toner 100ml', 'Qty': 250 },
-    { 'Nama Barang': 'Produk C - Cleanser 50ml', 'Qty': 75 },
+    { 'Nama Barang': 'Produk A - Serum 30ml', 'Qty': 100, 'Barcode': '8991002100018' },
+    { 'Nama Barang': 'Produk B - Toner 100ml', 'Qty': 250, 'Barcode': '8991002100025' },
+    { 'Nama Barang': 'Produk C - Cleanser 50ml', 'Qty': 75, 'Barcode': '8991002100032' },
   ];
   if (type === 'xlsx') {
     exportToExcel(sample, 'MasterBarang', 'Template_Master_Barang');

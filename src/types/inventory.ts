@@ -22,6 +22,7 @@ export interface Product {
   id: string;
   name: string;
   normalizedName: string;
+  barcode?: string;
   currentStock: number;
   minStock?: number;
   isActive: boolean;

@@ -44,6 +44,20 @@ export function formatWIBDateTimeDisplay(isoDateTimeStr: string | null | undefin
   }
 }
 
+export function formatWIBTimeDisplay(isoDateTimeStr: string | null | undefined): string {
+  if (!isoDateTimeStr) return '-';
+  try {
+    const d = new Date(isoDateTimeStr);
+    return new Intl.DateTimeFormat('id-ID', {
+      timeZone: 'Asia/Jakarta',
+      hour: '2-digit',
+      minute: '2-digit',
+    }).format(d) + ' WIB';
+  } catch {
+    return '-';
+  }
+}
+
 export function parseDateInputToISO(displayOrInput: string): string {
   if (!displayOrInput) return getTodayWIB();
   // If already YYYY-MM-DD

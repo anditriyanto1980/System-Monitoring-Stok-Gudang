@@ -8,11 +8,14 @@ import {
   deleteAllProducts,
   bulkUploadMasterProducts,
   normalizeText,
+  normalizeBarcode,
+  generateEAN13Barcode,
 } from '../services/inventoryService';
 import { parseExcelOrCsv, downloadMasterTemplate, ParsedRow } from '../utils/exportImport';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../components/NotificationToast';
 import { TablePagination, usePagination } from '../components/TablePagination';
+import { BarcodeLabelModal } from '../components/BarcodeLabelModal';
 import {
   Plus,
   Upload,
@@ -32,6 +35,8 @@ import {
   Square,
   MinusSquare,
   Loader2,
+  Barcode,
+  Wand2,
 } from 'lucide-react';
 
 interface MasterBarangViewProps {
@@ -53,6 +58,7 @@ export const MasterBarangView: React.FC<MasterBarangViewProps> = ({
   // Manual Add Modal State
   const [showAddModal, setShowAddModal] = useState(false);
   const [addName, setAddName] = useState('');
+  const [addBarcode, setAddBarcode] = useState('');
   const [addOpeningStock, setAddOpeningStock] = useState<number>(0);
   const [addMinStock, setAddMinStock] = useState<number>(0);
   const [isSubmittingAdd, setIsSubmittingAdd] = useState(false);
@@ -60,10 +66,14 @@ export const MasterBarangView: React.FC<MasterBarangViewProps> = ({
   // Edit Modal State
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [editName, setEditName] = useState('');
+  const [editBarcode, setEditBarcode] = useState('');
   const [editStock, setEditStock] = useState<string>('0');
   const [editStockNote, setEditStockNote] = useState('');
   const [editMinStock, setEditMinStock] = useState<number>(0);
   const [isSubmittingEdit, setIsSubmittingEdit] = useState(false);
+
+  // Barcode label preview modal state
+  const [barcodePreviewProduct, setBarcodePreviewProduct] = useState<Product | null>(null);
 
   // Inline Quick-Edit Qty State (directly on table row)
   const [inlineQtyProductId, setInlineQtyProductId] = useState<string | null>(null);
@@ -96,12 +106,22 @@ export const MasterBarangView: React.FC<MasterBarangViewProps> = ({
   );
   const inStockCount = products.length - emptyStockCount;
 
+  const existingBarcodeSet = useMemo(() => {
+    const s = new Set<string>();
+    products.forEach((p) => {
+      if (p.barcode) s.add(normalizeBarcode(p.barcode).toUpperCase());
+    });
+    return s;
+  }, [products]);
+
   // Filtered products (automatically hides 0 stock by default, filterable to show 0 stock)
   const filteredProducts = useMemo(() => {
+    const q = search.toLowerCase();
     return products.filter((p) => {
       const matchSearch =
-        p.name.toLowerCase().includes(search.toLowerCase()) ||
-        p.id.toLowerCase().includes(search.toLowerCase());
+        p.name.toLowerCase().includes(q) ||
+        p.id.toLowerCase().includes(q) ||
+        (p.barcode || '').toLowerCase().includes(q);
       if (!matchSearch) return false;
       if (statusFilter === 'ACTIVE' && !p.isActive) return false;
       if (statusFilter === 'INACTIVE' && p.isActive) return false;
@@ -276,7 +296,8 @@ export const MasterBarangView: React.FC<MasterBarangViewProps> = ({
         addName,
         openingQty,
         Number(addMinStock) || 0,
-        user.email || 'Staf Gudang'
+        user.email || 'Staf Gudang',
+        addBarcode
       );
       if (openingQty <= 0 && stockFilter === 'IN_STOCK') {
         setStockFilter('ALL');
@@ -284,6 +305,7 @@ export const MasterBarangView: React.FC<MasterBarangViewProps> = ({
       showToast('success', 'Barang Berhasil Ditambahkan', `"${addName}" telah didaftarkan.`);
       setShowAddModal(false);
       setAddName('');
+      setAddBarcode('');
       setAddOpeningStock(0);
       setAddMinStock(0);
       await onRefreshData();
@@ -327,6 +349,7 @@ export const MasterBarangView: React.FC<MasterBarangViewProps> = ({
           newStock: roundedStock,
           stockNote: editStockNote.trim() || undefined,
           userEmail: user.email || 'Staf Gudang',
+          barcode: editBarcode,
         }
       );
 
@@ -472,6 +495,7 @@ export const MasterBarangView: React.FC<MasterBarangViewProps> = ({
       .map((r) => ({
         name: r.rawName,
         qty: r.qty,
+        barcode: r.barcode,
       }));
 
     try {
@@ -526,6 +550,7 @@ export const MasterBarangView: React.FC<MasterBarangViewProps> = ({
           <button
             onClick={() => {
               setAddName('');
+              setAddBarcode('');
               setAddOpeningStock(0);
               setAddMinStock(0);
               setShowAddModal(true);
@@ -580,7 +605,7 @@ export const MasterBarangView: React.FC<MasterBarangViewProps> = ({
           <Search className="absolute left-3 top-2.5 w-4 h-4 text-slate-400" />
           <input
             type="text"
-            placeholder="Cari berdasarkan nama barang..."
+            placeholder="Cari nama barang, ID, atau kode barcode..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="w-full pl-9 pr-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-hidden focus:border-blue-500"
@@ -689,6 +714,7 @@ export const MasterBarangView: React.FC<MasterBarangViewProps> = ({
                 </th>
                 <th className="py-3 px-3">No</th>
                 <th className="py-3 px-4">ID Barang</th>
+                <th className="py-3 px-4">Kode Barcode</th>
                 <th className="py-3 px-4">Nama Barang</th>
                 <th className="py-3 px-4 text-right">Stok Fisik Saat Ini</th>
                 <th className="py-3 px-4 text-center">Batas Minimum</th>
@@ -699,7 +725,7 @@ export const MasterBarangView: React.FC<MasterBarangViewProps> = ({
             <tbody className="divide-y divide-slate-100 text-slate-700">
               {filteredProducts.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="py-12 text-center text-slate-400">
+                  <td colSpan={9} className="py-12 text-center text-slate-400">
                     <Package className="w-10 h-10 mx-auto mb-2 text-slate-300" />
                     Belum ada data barang atau tidak ditemukan.
                   </td>
@@ -727,6 +753,35 @@ export const MasterBarangView: React.FC<MasterBarangViewProps> = ({
                       {productPagination.startIndex + idx + 1}
                     </td>
                     <td className="py-3 px-4 font-mono text-[11px] text-slate-500">{p.id}</td>
+                    <td className="py-3 px-4">
+                      {p.barcode ? (
+                        <button
+                          type="button"
+                          onClick={() => setBarcodePreviewProduct(p)}
+                          className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold text-slate-700 hover:text-blue-700 hover:underline cursor-pointer"
+                          title="Klik untuk melihat & unduh label barcode"
+                        >
+                          <Barcode className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                          <span>{p.barcode}</span>
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingProduct(p);
+                            setEditName(p.name);
+                            setEditBarcode('');
+                            setEditStock(String(p.currentStock));
+                            setEditStockNote('');
+                            setEditMinStock(p.minStock || 0);
+                          }}
+                          className="text-[11px] text-slate-400 hover:text-blue-600 hover:underline cursor-pointer"
+                          title="Tambahkan kode barcode untuk barang ini"
+                        >
+                          + Atur barcode
+                        </button>
+                      )}
+                    </td>
                     <td className="py-3 px-4 font-medium text-slate-900">
                       {p.name}
                       {!p.isActive && (
@@ -806,17 +861,26 @@ export const MasterBarangView: React.FC<MasterBarangViewProps> = ({
                         {p.isActive ? 'Aktif' : 'Nonaktif'}
                       </button>
                     </td>
-                    <td className="py-3 px-4 text-right space-x-1">
+                    <td className="py-3 px-4 text-right whitespace-nowrap space-x-1">
+                      <button
+                        type="button"
+                        onClick={() => setBarcodePreviewProduct(p)}
+                        className="p-1.5 text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors cursor-pointer"
+                        title="Lihat / Unduh Label Barcode"
+                      >
+                        <Barcode className="w-4 h-4" />
+                      </button>
                       <button
                         onClick={() => {
                           setEditingProduct(p);
                           setEditName(p.name);
+                          setEditBarcode(p.barcode || '');
                           setEditStock(String(p.currentStock));
                           setEditStockNote('');
                           setEditMinStock(p.minStock || 0);
                         }}
                         className="p-1.5 text-slate-500 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors cursor-pointer"
-                        title="Edit Barang & Qty Stok"
+                        title="Edit Barang, Barcode & Qty Stok"
                       >
                         <Edit2 className="w-4 h-4" />
                       </button>
@@ -876,6 +940,33 @@ export const MasterBarangView: React.FC<MasterBarangViewProps> = ({
                 />
                 <p className="text-[10px] text-slate-400 mt-1">
                   Nama barang harus unik (tidak sensitif huruf besar/kecil & spasi ganda).
+                </p>
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="block text-xs font-semibold text-slate-700">
+                    Kode Barcode / SKU (Opsional)
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setAddBarcode(generateEAN13Barcode(existingBarcodeSet))}
+                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-blue-600 hover:text-blue-800 cursor-pointer"
+                  >
+                    <Wand2 className="w-3 h-3" />
+                    <span>Generate EAN-13</span>
+                  </button>
+                </div>
+                <input
+                  type="text"
+                  maxLength={128}
+                  placeholder="Scan barcode produk atau ketik manual (contoh: 8991002100018)"
+                  value={addBarcode}
+                  onChange={(e) => setAddBarcode(e.target.value)}
+                  className="w-full px-3 py-2 text-xs font-mono bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:outline-hidden focus:border-blue-500 text-slate-800"
+                />
+                <p className="text-[10px] text-slate-400 mt-1">
+                  Anda dapat langsung menembak barcode fisik ke kolom ini atau klik Generate EAN-13.
                 </p>
               </div>
 
@@ -957,6 +1048,30 @@ export const MasterBarangView: React.FC<MasterBarangViewProps> = ({
                   value={editName}
                   onChange={(e) => setEditName(e.target.value)}
                   className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:outline-hidden focus:border-blue-500 text-slate-800"
+                />
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="block text-xs font-semibold text-slate-700">
+                    Kode Barcode / SKU (Opsional)
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setEditBarcode(generateEAN13Barcode(existingBarcodeSet))}
+                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-blue-600 hover:text-blue-800 cursor-pointer"
+                  >
+                    <Wand2 className="w-3 h-3" />
+                    <span>Generate EAN-13</span>
+                  </button>
+                </div>
+                <input
+                  type="text"
+                  maxLength={128}
+                  placeholder="Scan barcode kemasan atau ketik manual"
+                  value={editBarcode}
+                  onChange={(e) => setEditBarcode(e.target.value)}
+                  className="w-full px-3 py-2 text-xs font-mono bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:outline-hidden focus:border-blue-500 text-slate-800"
                 />
               </div>
 
@@ -1086,7 +1201,7 @@ export const MasterBarangView: React.FC<MasterBarangViewProps> = ({
                 <div>
                   <p className="font-semibold">Format kolom file:</p>
                   <p className="text-[11px] text-blue-700">
-                    Kolom 1: <strong>Nama Barang</strong> | Kolom 2: <strong>Qty</strong>
+                    Kolom 1: <strong>Nama Barang</strong> | Kolom 2: <strong>Qty</strong> | Kolom 3 (Opsional): <strong>Barcode</strong>
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
@@ -1361,6 +1476,12 @@ export const MasterBarangView: React.FC<MasterBarangViewProps> = ({
           </div>
         </div>
       )}
+
+      {/* Barcode Label Preview & Download Modal */}
+      <BarcodeLabelModal
+        product={barcodePreviewProduct}
+        onClose={() => setBarcodePreviewProduct(null)}
+      />
     </div>
   );
 };

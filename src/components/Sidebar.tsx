@@ -17,10 +17,12 @@ import {
   LogIn,
   LogOut,
   UserCheck,
+  ScanBarcode,
 } from 'lucide-react';
 
 export type NavTab =
   | 'dashboard'
+  | 'scan-barcode'
   | 'master'
   | 'stok-masuk'
   | 'keluar-non-penjualan'
@@ -54,6 +56,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
       label: 'Dashboard',
       icon: LayoutDashboard,
       badge: null,
+    },
+    {
+      id: 'scan-barcode' as NavTab,
+      label: 'Scan Barcode (Kasir)',
+      icon: ScanBarcode,
+      badge: 'POS',
+      badgeColor: 'bg-blue-100 text-blue-700',
     },
     {
       id: 'master' as NavTab,

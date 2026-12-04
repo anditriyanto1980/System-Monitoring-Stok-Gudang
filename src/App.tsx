@@ -21,6 +21,7 @@ import {
 } from './services/inventoryService';
 
 import { DashboardView } from './views/DashboardView';
+import { ScanBarcodeView } from './views/ScanBarcodeView';
 import { MasterBarangView } from './views/MasterBarangView';
 import { StokMasukView } from './views/StokMasukView';
 import { StokKeluarNonPenjualanView } from './views/StokKeluarNonPenjualanView';
@@ -100,6 +101,7 @@ function WarehouseApp() {
   // Page titles
   const tabTitles: Record<NavTab, string> = {
     dashboard: 'Dashboard Utama',
+    'scan-barcode': 'Scan Barcode Kasir & Gudang',
     master: 'Master Data Barang',
     'stok-masuk': 'Stok Masuk & Retur',
     'keluar-non-penjualan': 'Stok Keluar Non-Penjualan',
@@ -157,6 +159,14 @@ function WarehouseApp() {
                       setStokTerkiniInitialFilter('EMPTY');
                       setCurrentTab('stok-terkini');
                     }}
+                    onRefreshData={loadData}
+                  />
+                )}
+
+                {currentTab === 'scan-barcode' && (
+                  <ScanBarcodeView
+                    products={products}
+                    transactions={transactions}
                     onRefreshData={loadData}
                   />
                 )}

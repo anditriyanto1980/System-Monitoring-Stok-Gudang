@@ -30,6 +30,32 @@ export function normalizeText(text: string): string {
   return text.trim().replace(/\s+/g, ' ').toLowerCase();
 }
 
+// Helper to normalize barcode strings
+export function normalizeBarcode(code: string): string {
+  return code.trim().replace(/\s+/g, '');
+}
+
+// Generate a valid 13-digit EAN-13 barcode (Indonesian GS1 prefix 899)
+export function generateEAN13Barcode(existingBarcodes?: Set<string>): string {
+  for (let attempt = 0; attempt < 20; attempt++) {
+    let base12 = '899';
+    for (let i = 0; i < 9; i++) {
+      base12 += Math.floor(Math.random() * 10).toString();
+    }
+    let sum = 0;
+    for (let i = 0; i < 12; i++) {
+      const digit = Number(base12[i]);
+      sum += i % 2 === 0 ? digit : digit * 3;
+    }
+    const checkDigit = (10 - (sum % 10)) % 10;
+    const candidate = `${base12}${checkDigit}`;
+    if (!existingBarcodes || !existingBarcodes.has(candidate.toUpperCase())) {
+      return candidate;
+    }
+  }
+  return `899${Date.now().toString().slice(-10)}`;
+}
+
 // Generate human-friendly unique IDs
 export function generateId(prefix: string): string {
   const timestamp = Date.now().toString(36);
@@ -57,20 +83,33 @@ export async function createProductManual(
   name: string,
   openingStock: number = 0,
   minStock: number = 0,
-  userEmail: string = 'Staff'
+  userEmail: string = 'Staff',
+  barcode: string = ''
 ): Promise<Product> {
   const cleanName = name.trim().replace(/\s+/g, ' ');
   const normName = normalizeText(cleanName);
+  const cleanBarcode = normalizeBarcode(barcode);
 
   if (!cleanName) {
     throw new Error('Nama barang tidak boleh kosong.');
   }
+  if (cleanBarcode.length > 128) {
+    throw new Error('Kode barcode maksimal 128 karakter.');
+  }
 
-  // Check duplicate
+  // Check duplicate name and barcode
   const all = await getAllProducts();
   const duplicate = all.find(p => p.normalizedName === normName);
   if (duplicate) {
     throw new Error(`Barang dengan nama "${cleanName}" sudah terdaftar dalam sistem.`);
+  }
+  if (cleanBarcode) {
+    const dupBarcode = all.find(
+      p => p.barcode && normalizeBarcode(p.barcode).toUpperCase() === cleanBarcode.toUpperCase()
+    );
+    if (dupBarcode) {
+      throw new Error(`Kode barcode "${cleanBarcode}" sudah digunakan oleh barang "${dupBarcode.name}".`);
+    }
   }
 
   const productId = generateId('PRD');
@@ -81,6 +120,7 @@ export async function createProductManual(
     id: productId,
     name: cleanName,
     normalizedName: normName,
+    ...(cleanBarcode ? { barcode: cleanBarcode } : {}),
     currentStock: Math.max(0, openingStock),
     minStock: Math.max(0, minStock),
     isActive: true,
@@ -126,6 +166,7 @@ export interface UpdateProductStockOptions {
   newStock?: number;
   stockNote?: string;
   userEmail?: string;
+  barcode?: string;
 }
 
 export async function updateProduct(
@@ -137,9 +178,14 @@ export async function updateProduct(
 ): Promise<{ stockChanged: boolean; oldStock: number; newStock: number }> {
   const cleanName = name.trim().replace(/\s+/g, ' ');
   const normName = normalizeText(cleanName);
+  const hasBarcodeEdit = stockOptions && typeof stockOptions.barcode === 'string';
+  const cleanBarcode = hasBarcodeEdit ? normalizeBarcode(stockOptions!.barcode!) : '';
 
   if (cleanName && cleanName.length > 200) {
     throw new Error('Nama barang maksimal 200 karakter.');
+  }
+  if (hasBarcodeEdit && cleanBarcode.length > 128) {
+    throw new Error('Kode barcode maksimal 128 karakter.');
   }
 
   const hasStockEdit = stockOptions && typeof stockOptions.newStock === 'number';
@@ -151,16 +197,33 @@ export async function updateProduct(
 
   const prodRef = doc(db, 'products', productId);
   try {
-    // Check duplicate name outside transaction if name is provided
+    // Check duplicate name / barcode outside transaction if provided
     const preSnap = await getDoc(prodRef);
     if (!preSnap.exists()) throw new Error('Barang tidak ditemukan.');
 
     const preData = preSnap.data() as Product;
-    if (cleanName && normName !== preData.normalizedName) {
+    const needDupCheck =
+      (cleanName && normName !== preData.normalizedName) ||
+      (hasBarcodeEdit && cleanBarcode && cleanBarcode.toUpperCase() !== normalizeBarcode(preData.barcode || '').toUpperCase());
+
+    if (needDupCheck) {
       const all = await getAllProducts();
-      const duplicate = all.find(p => p.id !== productId && p.normalizedName === normName);
-      if (duplicate) {
-        throw new Error(`Nama barang "${cleanName}" sudah digunakan oleh barang lain.`);
+      if (cleanName && normName !== preData.normalizedName) {
+        const duplicate = all.find(p => p.id !== productId && p.normalizedName === normName);
+        if (duplicate) {
+          throw new Error(`Nama barang "${cleanName}" sudah digunakan oleh barang lain.`);
+        }
+      }
+      if (hasBarcodeEdit && cleanBarcode) {
+        const dupBarcode = all.find(
+          p =>
+            p.id !== productId &&
+            p.barcode &&
+            normalizeBarcode(p.barcode).toUpperCase() === cleanBarcode.toUpperCase()
+        );
+        if (dupBarcode) {
+          throw new Error(`Kode barcode "${cleanBarcode}" sudah digunakan oleh barang "${dupBarcode.name}".`);
+        }
       }
     }
 
@@ -184,6 +247,7 @@ export async function updateProduct(
       };
       if (typeof minStock === 'number') updates.minStock = Math.max(0, Math.round(minStock));
       if (typeof isActive === 'boolean') updates.isActive = isActive;
+      if (hasBarcodeEdit) updates.barcode = cleanBarcode;
 
       resultOldStock = data.currentStock;
       resultNewStock = data.currentStock;
@@ -306,13 +370,17 @@ export async function deleteAllProducts(): Promise<void> {
  * Bulk upload master items with opening balance
  */
 export async function bulkUploadMasterProducts(
-  items: { name: string; qty: number }[],
+  items: { name: string; qty: number; barcode?: string }[],
   skipDuplicates: boolean,
   userEmail: string
 ): Promise<{ success: number; skipped: number; failed: number; errors: string[] }> {
   const existing = await getAllProducts();
   const existingMap = new Map<string, Product>();
-  existing.forEach(p => existingMap.set(p.normalizedName, p));
+  const existingBarcodes = new Set<string>();
+  existing.forEach(p => {
+    existingMap.set(p.normalizedName, p);
+    if (p.barcode) existingBarcodes.add(normalizeBarcode(p.barcode).toUpperCase());
+  });
 
   let success = 0;
   let skipped = 0;
@@ -326,6 +394,7 @@ export async function bulkUploadMasterProducts(
     const item = items[i];
     const cleanName = item.name.trim().replace(/\s+/g, ' ');
     const norm = normalizeText(cleanName);
+    const cleanBarcode = item.barcode ? normalizeBarcode(item.barcode) : '';
 
     if (!cleanName) {
       failed++;
@@ -343,6 +412,12 @@ export async function bulkUploadMasterProducts(
       continue;
     }
 
+    if (cleanBarcode && existingBarcodes.has(cleanBarcode.toUpperCase())) {
+      failed++;
+      errors.push(`Baris ${i + 1}: Barcode "${cleanBarcode}" sudah digunakan barang lain.`);
+      continue;
+    }
+
     const qty = Math.max(0, item.qty || 0);
     const productId = generateId('PRD');
 
@@ -352,6 +427,7 @@ export async function bulkUploadMasterProducts(
           id: productId,
           name: cleanName,
           normalizedName: norm,
+          ...(cleanBarcode ? { barcode: cleanBarcode } : {}),
           currentStock: qty,
           minStock: 0,
           isActive: true,
@@ -389,11 +465,13 @@ export async function bulkUploadMasterProducts(
         id: productId,
         name: cleanName,
         normalizedName: norm,
+        ...(cleanBarcode ? { barcode: cleanBarcode } : {}),
         currentStock: qty,
         isActive: true,
         createdAt: now,
         updatedAt: now,
       });
+      if (cleanBarcode) existingBarcodes.add(cleanBarcode.toUpperCase());
 
       success++;
     } catch (err: any) {
@@ -1848,3 +1926,200 @@ export async function checkInventoryConsistency(): Promise<ConsistencyCheckResul
 
   return results;
 }
+
+/**
+ * -------------------------------------------------------------
+ * BARCODE ASSIGNMENT & POS SCANNER TRANSACTIONS
+ * -------------------------------------------------------------
+ */
+
+export async function assignProductBarcode(
+  productId: string,
+  barcode: string
+): Promise<string> {
+  const cleanBarcode = normalizeBarcode(barcode);
+  if (!cleanBarcode) {
+    throw new Error('Kode barcode tidak boleh kosong.');
+  }
+  if (cleanBarcode.length > 128) {
+    throw new Error('Kode barcode maksimal 128 karakter.');
+  }
+
+  const all = await getAllProducts();
+  const dup = all.find(
+    (p) =>
+      p.id !== productId &&
+      p.barcode &&
+      normalizeBarcode(p.barcode).toUpperCase() === cleanBarcode.toUpperCase()
+  );
+  if (dup) {
+    throw new Error(`Kode barcode "${cleanBarcode}" sudah terdaftar pada barang "${dup.name}".`);
+  }
+
+  const prodRef = doc(db, 'products', productId);
+  try {
+    await updateDoc(prodRef, {
+      barcode: cleanBarcode,
+      updatedAt: new Date().toISOString(),
+    });
+    return cleanBarcode;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, `products/${productId}`);
+    throw err;
+  }
+}
+
+export type BarcodeScanMode =
+  | 'KELUAR_PENJUALAN'
+  | 'KELUAR_SHOPEE'
+  | 'KELUAR_TIKTOK'
+  | 'KELUAR_NON_PENJUALAN'
+  | 'MASUK'
+  | 'RETUR';
+
+export interface BarcodeScanItemInput {
+  productId: string;
+  qty: number;
+  inputMethod?: 'SCAN' | 'MANUAL';
+}
+
+export async function recordBarcodeScanTransaction(params: {
+  mode: BarcodeScanMode;
+  date: string;
+  referenceNo: string;
+  notes?: string;
+  items: BarcodeScanItemInput[];
+  userEmail: string;
+}): Promise<{ transactions: StockTransaction[]; totalQty: number }> {
+  const { mode, date, referenceNo, notes = '', items, userEmail } = params;
+
+  if (!items || items.length === 0) {
+    throw new Error('Keranjang scan masih kosong. Scan atau pilih minimal 1 barang.');
+  }
+
+  const isIncoming = mode === 'MASUK' || mode === 'RETUR';
+  const direction: 'IN' | 'OUT' = isIncoming ? 'IN' : 'OUT';
+
+  const sourceMap: Record<BarcodeScanMode, TransactionSource> = {
+    MASUK: 'PEMBELIAN',
+    RETUR: 'RETUR',
+    KELUAR_PENJUALAN: 'PENJUALAN_LAIN',
+    KELUAR_SHOPEE: 'SHOPEE',
+    KELUAR_TIKTOK: 'TIKTOK',
+    KELUAR_NON_PENJUALAN: 'NON_PENJUALAN',
+  };
+
+  const defaultNoteMap: Record<BarcodeScanMode, string> = {
+    MASUK: 'Stok Masuk via Scan Barcode',
+    RETUR: 'Retur Masuk via Scan Barcode',
+    KELUAR_PENJUALAN: 'Penjualan Kasir via Scan Barcode',
+    KELUAR_SHOPEE: 'Pengeluaran Shopee via Scan Barcode',
+    KELUAR_TIKTOK: 'Pengeluaran TikTok via Scan Barcode',
+    KELUAR_NON_PENJUALAN: 'Pengeluaran Non-Penjualan via Scan Barcode',
+  };
+
+  const prefixMap: Record<BarcodeScanMode, string> = {
+    MASUK: 'TX-SCAN-IN',
+    RETUR: 'TX-SCAN-RET',
+    KELUAR_PENJUALAN: 'TX-SCAN-POS',
+    KELUAR_SHOPEE: 'TX-SCAN-SHP',
+    KELUAR_TIKTOK: 'TX-SCAN-TTK',
+    KELUAR_NON_PENJUALAN: 'TX-SCAN-NON',
+  };
+
+  // Aggregate quantities per productId so duplicate lines validate cleanly
+  const aggregated = new Map<string, { qty: number; hasManual: boolean; hasScan: boolean }>();
+  for (const item of items) {
+    const cleanQty = Math.round(item.qty);
+    if (!Number.isFinite(cleanQty) || cleanQty <= 0) {
+      throw new Error('Kuantitas setiap barang harus lebih besar dari 0.');
+    }
+    const cur = aggregated.get(item.productId) || { qty: 0, hasManual: false, hasScan: false };
+    cur.qty += cleanQty;
+    if (item.inputMethod === 'MANUAL') cur.hasManual = true;
+    else cur.hasScan = true;
+    aggregated.set(item.productId, cur);
+  }
+
+  const uniqueIds = Array.from(aggregated.keys());
+  const now = new Date().toISOString();
+  const cleanRef = referenceNo.trim() || generateId(isIncoming ? 'SCAN-IN' : 'SCAN-OUT');
+  const createdTransactions: StockTransaction[] = [];
+
+  try {
+    await runTransaction(db, async (txn) => {
+      // 1. Read all involved products atomically
+      const reads = await Promise.all(
+        uniqueIds.map((pid) => txn.get(doc(db, 'products', pid)))
+      );
+
+      // 2. Validate existence and stock sufficiency for OUT modes
+      for (let i = 0; i < uniqueIds.length; i++) {
+        const snap = reads[i];
+        const pid = uniqueIds[i];
+        if (!snap.exists()) {
+          throw new Error(`Barang ID "${pid}" tidak ditemukan di Master Barang.`);
+        }
+        const prod = snap.data() as Product;
+        const requested = aggregated.get(pid)!.qty;
+        if (!isIncoming && prod.currentStock < requested) {
+          throw new Error(
+            `Stok "${prod.name}" tidak mencukupi! Tersedia: ${prod.currentStock}, Diminta: ${requested}.`
+          );
+        }
+      }
+
+      // 3. Apply stock updates and insert transaction records
+      for (let i = 0; i < uniqueIds.length; i++) {
+        const snap = reads[i];
+        const prod = snap.data() as Product;
+        const entry = aggregated.get(prod.id)!;
+        const newBalance = isIncoming
+          ? prod.currentStock + entry.qty
+          : prod.currentStock - entry.qty;
+
+        txn.update(doc(db, 'products', prod.id), {
+          currentStock: newBalance,
+          updatedAt: now,
+        });
+
+        const methodTag =
+          entry.hasManual && !entry.hasScan
+            ? '[Input Manual]'
+            : entry.hasManual && entry.hasScan
+            ? '[Scan + Manual]'
+            : '[Scan Barcode]';
+
+        const finalNotes = notes.trim()
+          ? `${methodTag} ${notes.trim()}`.slice(0, 500)
+          : `${methodTag} ${defaultNoteMap[mode]}`;
+
+        const txId = generateId(prefixMap[mode]);
+        const txDoc: StockTransaction = {
+          id: txId,
+          productId: prod.id,
+          productName: prod.name,
+          type: mode,
+          qty: entry.qty,
+          direction,
+          balanceAfter: newBalance,
+          date,
+          referenceNo: cleanRef.slice(0, 128),
+          notes: finalNotes,
+          source: sourceMap[mode],
+          createdBy: userEmail.slice(0, 128),
+          createdAt: now,
+        };
+        txn.set(doc(db, 'transactions', txId), txDoc);
+        createdTransactions.push(txDoc);
+      }
+    });
+
+    const totalQty = createdTransactions.reduce((acc, t) => acc + t.qty, 0);
+    return { transactions: createdTransactions, totalQty };
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, 'transactions');
+    throw err;
+  }
+}
+
