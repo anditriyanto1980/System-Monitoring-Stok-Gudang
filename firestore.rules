@@ -67,6 +67,32 @@ service cloud.firestore {
         && data.createdAt is string && data.createdAt.size() <= 64;
     }
 
+    function isValidRemoteScanSession(data) {
+      return data.keys().hasAll(['id', 'ownerUid', 'pairingToken', 'status', 'modeLabel', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'ownerUid', 'pairingToken', 'status', 'modeLabel', 'lastScanFeedback', 'lastScanStatus', 'lastScanAt', 'createdAt', 'updatedAt'])
+        && data.id is string && data.id.size() > 0 && data.id.size() <= 64
+        && data.ownerUid is string && data.ownerUid.size() > 0 && data.ownerUid.size() <= 128
+        && data.pairingToken is string && data.pairingToken.size() >= 4 && data.pairingToken.size() <= 64
+        && (data.status == 'ACTIVE' || data.status == 'CLOSED')
+        && data.modeLabel is string && data.modeLabel.size() <= 120
+        && (!('lastScanFeedback' in data) || (data.lastScanFeedback is string && data.lastScanFeedback.size() <= 240))
+        && (!('lastScanStatus' in data) || (data.lastScanStatus is string && data.lastScanStatus.size() <= 16))
+        && (!('lastScanAt' in data) || (data.lastScanAt is string && data.lastScanAt.size() <= 64))
+        && data.createdAt is string && data.createdAt.size() <= 64
+        && data.updatedAt is string && data.updatedAt.size() <= 64;
+    }
+
+    function isValidRemoteScanEvent(data) {
+      return data.keys().hasAll(['id', 'barcode', 'pairingToken', 'sessionOwnerUid', 'createdAt'])
+        && data.keys().hasOnly(['id', 'barcode', 'pairingToken', 'sessionOwnerUid', 'deviceLabel', 'createdAt'])
+        && data.id is string && data.id.size() > 0 && data.id.size() <= 128
+        && data.barcode is string && data.barcode.size() > 0 && data.barcode.size() <= 128
+        && data.pairingToken is string && data.pairingToken.size() >= 4 && data.pairingToken.size() <= 64
+        && data.sessionOwnerUid is string && data.sessionOwnerUid.size() > 0 && data.sessionOwnerUid.size() <= 128
+        && (!('deviceLabel' in data) || (data.deviceLabel is string && data.deviceLabel.size() <= 100))
+        && data.createdAt is string && data.createdAt.size() <= 64;
+    }
+
     match /products/{productId} {
       allow get, list: if true;
       allow create: if isSignedIn() && isValidId(productId) && isValidProduct(request.resource.data);
@@ -100,6 +126,46 @@ service cloud.firestore {
       allow create: if isSignedIn() && isValidId(opnameId) && isValidStockOpname(request.resource.data);
       allow update: if isSignedIn() && isValidId(opnameId) && isValidStockOpname(request.resource.data);
       allow delete: if isSignedIn();
+    }
+
+    match /remote_scan_sessions/{sessionId} {
+      // Exact-ID lookup only (no list enumeration, no PII stored)
+      allow get: if isValidId(sessionId);
+      allow list: if false;
+      allow create: if isSignedIn()
+        && isValidId(sessionId)
+        && isValidRemoteScanSession(request.resource.data)
+        && request.resource.data.ownerUid == request.auth.uid;
+      allow update: if isSignedIn()
+        && isValidId(sessionId)
+        && isValidRemoteScanSession(request.resource.data)
+        && resource.data.ownerUid == request.auth.uid
+        && request.resource.data.ownerUid == resource.data.ownerUid
+        && request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if isSignedIn()
+        && isValidId(sessionId)
+        && resource.data.ownerUid == request.auth.uid;
+
+      match /scans/{scanId} {
+        allow get: if isSignedIn()
+          && isValidId(sessionId)
+          && isValidId(scanId)
+          && resource.data.sessionOwnerUid == request.auth.uid;
+        allow list: if isSignedIn()
+          && resource.data.sessionOwnerUid == request.auth.uid;
+        allow create: if isValidId(sessionId)
+          && isValidId(scanId)
+          && isValidRemoteScanEvent(request.resource.data)
+          && exists(/databases/$(database)/documents/remote_scan_sessions/$(sessionId))
+          && get(/databases/$(database)/documents/remote_scan_sessions/$(sessionId)).data.status == 'ACTIVE'
+          && get(/databases/$(database)/documents/remote_scan_sessions/$(sessionId)).data.pairingToken == request.resource.data.pairingToken
+          && get(/databases/$(database)/documents/remote_scan_sessions/$(sessionId)).data.ownerUid == request.resource.data.sessionOwnerUid;
+        allow update: if false;
+        allow delete: if isSignedIn()
+          && isValidId(sessionId)
+          && isValidId(scanId)
+          && resource.data.sessionOwnerUid == request.auth.uid;
+      }
     }
   }
 }

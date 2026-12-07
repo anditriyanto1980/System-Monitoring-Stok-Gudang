@@ -88,6 +88,38 @@
         "createdAt": { "type": "string", "maxLength": 64 }
       },
       "required": ["id", "date", "status", "createdAt"]
+    },
+    "RemoteScanSession": {
+      "title": "RemoteScanSession",
+      "description": "Real-time pairing session linking a laptop POS screen with a mobile phone camera barcode scanner",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64 },
+        "ownerUid": { "type": "string", "maxLength": 128 },
+        "pairingToken": { "type": "string", "maxLength": 64 },
+        "status": { "type": "string", "maxLength": 16 },
+        "modeLabel": { "type": "string", "maxLength": 120 },
+        "lastScanFeedback": { "type": "string", "maxLength": 240 },
+        "lastScanStatus": { "type": "string", "maxLength": 16 },
+        "lastScanAt": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "maxLength": 64 },
+        "updatedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["id", "ownerUid", "pairingToken", "status", "modeLabel", "createdAt", "updatedAt"]
+    },
+    "RemoteScanEvent": {
+      "title": "RemoteScanEvent",
+      "description": "Single barcode scan event sent from a paired mobile phone to the host laptop POS",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "barcode": { "type": "string", "maxLength": 128 },
+        "pairingToken": { "type": "string", "maxLength": 64 },
+        "sessionOwnerUid": { "type": "string", "maxLength": 128 },
+        "deviceLabel": { "type": "string", "maxLength": 100 },
+        "createdAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["id", "barcode", "pairingToken", "sessionOwnerUid", "createdAt"]
     }
   },
   "firestore": {
@@ -110,6 +142,14 @@
     "/stock_opname/{opnameId}": {
       "schema": "StockOpname",
       "description": "Stock opname sessions and reconciliation"
+    },
+    "/remote_scan_sessions/{sessionId}": {
+      "schema": "RemoteScanSession",
+      "description": "Active QR pairing sessions between laptop POS and mobile phone scanner"
+    },
+    "/remote_scan_sessions/{sessionId}/scans/{scanId}": {
+      "schema": "RemoteScanEvent",
+      "description": "Real-time barcode scan stream pushed from paired mobile phone to laptop"
     }
   }
 }

@@ -7,10 +7,19 @@ import {
   normalizeBarcode,
   recordBarcodeScanTransaction,
 } from '../services/inventoryService';
+import {
+  RemoteScanSession,
+  PHONE_CONNECTED_SIGNAL,
+  createRemoteScanSession,
+  updateRemoteScanSession,
+  closeRemoteScanSession,
+  subscribeIncomingRemoteScans,
+} from '../services/remoteScannerService';
 import { getTodayWIB, formatWIBDateDisplay, formatWIBTimeDisplay } from '../utils/dateUtils';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../components/NotificationToast';
 import { CameraBarcodeReader } from '../components/CameraBarcodeReader';
+import { RemoteScannerModal } from '../components/RemoteScannerModal';
 import { TablePagination, usePagination } from '../components/TablePagination';
 import {
   playScanSuccessBeep,
@@ -40,12 +49,17 @@ import {
   Barcode,
   History,
   X,
+  Smartphone,
+  QrCode,
+  Wifi,
+  Power,
 } from 'lucide-react';
 
 interface ScanBarcodeViewProps {
   products: Product[];
   transactions: StockTransaction[];
   onRefreshData: () => Promise<void>;
+  onOpenPhoneScannerMode?: () => void;
 }
 
 interface CartItem {
@@ -80,6 +94,7 @@ export const ScanBarcodeView: React.FC<ScanBarcodeViewProps> = ({
   products,
   transactions,
   onRefreshData,
+  onOpenPhoneScannerMode,
 }) => {
   const { user, openLoginModal } = useAuth();
   const { showToast } = useToast();
@@ -90,6 +105,14 @@ export const ScanBarcodeView: React.FC<ScanBarcodeViewProps> = ({
   const [autoProcessMode, setAutoProcessMode] = useState<boolean>(false);
   const [soundEnabled, setSoundEnabled] = useState<boolean>(true);
   const [cameraOpen, setCameraOpen] = useState<boolean>(false);
+
+  // Remote Wireless Phone Scanner Pairing State
+  const [remoteSession, setRemoteSession] = useState<RemoteScanSession | null>(null);
+  const [isCreatingRemoteSession, setIsCreatingRemoteSession] = useState<boolean>(false);
+  const [showRemoteQrModal, setShowRemoteQrModal] = useState<boolean>(false);
+  const [phoneConnected, setPhoneConnected] = useState<boolean>(false);
+  const [connectedDeviceLabel, setConnectedDeviceLabel] = useState<string>('');
+  const [remoteScanCount, setRemoteScanCount] = useState<number>(0);
 
   // Scanner & Manual input state
   const [barcodeInput, setBarcodeInput] = useState<string>('');
@@ -111,6 +134,7 @@ export const ScanBarcodeView: React.FC<ScanBarcodeViewProps> = ({
 
   const barcodeInputRef = useRef<HTMLInputElement | null>(null);
   const autoProcessingLockRef = useRef<boolean>(false);
+  const remoteSessionIdRef = useRef<string | null>(null);
 
   // Lookup maps for O(1) barcode & product resolution
   const productById = useMemo(() => {
@@ -558,6 +582,128 @@ export const ScanBarcodeView: React.FC<ScanBarcodeViewProps> = ({
   const activeSubModes = direction === 'OUT' ? OUT_MODES : IN_MODES;
   const activeModeLabel =
     activeSubModes.find((m) => m.id === scanMode)?.label || scanMode;
+  const remoteModeDisplay = `${direction === 'IN' ? 'Barang Masuk' : 'Barang Keluar'} · ${activeModeLabel}`;
+
+  // Keep latest scan handler in ref so Firestore listener never stale-closes over cart/products
+  const processScannedCodeRef = useRef(handleProcessScannedCode);
+  useEffect(() => {
+    processScannedCodeRef.current = handleProcessScannedCode;
+  }, [handleProcessScannedCode]);
+
+  useEffect(() => {
+    remoteSessionIdRef.current = remoteSession?.id || null;
+  }, [remoteSession?.id]);
+
+  // Sync laptop active mode label to paired mobile phone whenever user switches IN/OUT or channel
+  useEffect(() => {
+    if (!remoteSession?.id) return;
+    updateRemoteScanSession(remoteSession.id, { modeLabel: remoteModeDisplay });
+  }, [remoteSession?.id, remoteModeDisplay]);
+
+  // Push latest scan outcome back to paired mobile phone so phone sees instant ACK
+  useEffect(() => {
+    if (!remoteSession?.id || !feedback) return;
+    updateRemoteScanSession(remoteSession.id, {
+      lastScanFeedback: `${feedback.title} — ${feedback.detail}`,
+      lastScanStatus: feedback.type === 'error' ? 'ERROR' : 'SUCCESS',
+      lastScanAt: new Date(feedback.timestamp).toISOString(),
+    });
+  }, [remoteSession?.id, feedback]);
+
+  // Subscribe to incoming real-time barcode events sent by paired phone
+  useEffect(() => {
+    if (!remoteSession?.id || !user?.uid) return;
+
+    const unsub = subscribeIncomingRemoteScans(
+      remoteSession.id,
+      user.uid,
+      (event) => {
+        setPhoneConnected(true);
+        if (event.deviceLabel) setConnectedDeviceLabel(event.deviceLabel);
+
+        if (event.barcode === PHONE_CONNECTED_SIGNAL) {
+          showToast(
+            'success',
+            'Kamera HP Terhubung',
+            `${event.deviceLabel || 'HP'} tersambung ke sesi ${remoteSession.id}. Siap menerima hasil scan!`
+          );
+          updateRemoteScanSession(remoteSession.id, {
+            lastScanFeedback: 'Terhubung ke laptop — silakan scan barcode barang',
+            lastScanStatus: 'SUCCESS',
+            lastScanAt: new Date().toISOString(),
+          });
+          return;
+        }
+
+        setRemoteScanCount((prev) => prev + 1);
+        processScannedCodeRef.current(event.barcode);
+      },
+      (err) => {
+        console.error('Remote scan listener error:', err);
+      }
+    );
+
+    return () => unsub();
+  }, [remoteSession?.id, user?.uid, showToast]);
+
+  // Ensure active remote session is marked CLOSED on unmount
+  useEffect(() => {
+    return () => {
+      if (remoteSessionIdRef.current) {
+        closeRemoteScanSession(remoteSessionIdRef.current);
+      }
+    };
+  }, []);
+
+  // Open or start wireless phone scanner pairing session
+  const handleStartOrShowRemoteScanner = async () => {
+    if (remoteSession) {
+      setShowRemoteQrModal(true);
+      return;
+    }
+
+    if (!user) {
+      showToast(
+        'warning',
+        'Login Diperlukan',
+        'Silakan login akun Google di laptop terlebih dahulu untuk menghubungkan kamera HP.'
+      );
+      openLoginModal();
+      return;
+    }
+
+    try {
+      setIsCreatingRemoteSession(true);
+      const created = await createRemoteScanSession(user.uid, remoteModeDisplay);
+      setRemoteSession(created);
+      setPhoneConnected(false);
+      setConnectedDeviceLabel('');
+      setRemoteScanCount(0);
+      setShowRemoteQrModal(true);
+    } catch (err: any) {
+      showToast(
+        'error',
+        'Gagal Membuat Sesi Scanner HP',
+        err?.message || 'Periksa koneksi internet Anda lalu coba lagi.'
+      );
+    } finally {
+      setIsCreatingRemoteSession(false);
+    }
+  };
+
+  // Close & disconnect wireless phone scanner session
+  const handleDisconnectRemoteScanner = async () => {
+    const id = remoteSession?.id;
+    setShowRemoteQrModal(false);
+    setRemoteSession(null);
+    setPhoneConnected(false);
+    setConnectedDeviceLabel('');
+    setRemoteScanCount(0);
+    if (id) {
+      await closeRemoteScanSession(id);
+      showToast('info', 'Scanner HP Diputuskan', `Sesi ${id} telah ditutup.`);
+    }
+  };
 
   const formatTxTypeLabel = (type: string) => {
     switch (type) {
@@ -585,11 +731,51 @@ export const ScanBarcodeView: React.FC<ScanBarcodeViewProps> = ({
         <div>
           <h2 className="text-xl font-bold text-slate-900">Scan Barcode Kasir &amp; Gudang</h2>
           <p className="text-xs text-slate-500 mt-0.5">
-            Scan barang keluar atau masuk dengan alat scanner USB/Bluetooth, kamera HP/laptop, atau input manual — stok diperbarui otomatis.
+            Scan barang keluar atau masuk dengan scanner USB/Bluetooth, kamera HP wireless (QR), kamera perangkat, atau input manual.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {/* Wireless Phone Scanner QR Button (Laptop -> Phone) */}
+          <button
+            type="button"
+            disabled={isCreatingRemoteSession}
+            onClick={handleStartOrShowRemoteScanner}
+            className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer whitespace-nowrap disabled:opacity-50 ${
+              remoteSession
+                ? 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs'
+                : 'bg-blue-600 hover:bg-blue-700 text-white shadow-xs'
+            }`}
+          >
+            {isCreatingRemoteSession ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            ) : remoteSession ? (
+              <QrCode className="w-3.5 h-3.5" />
+            ) : (
+              <Smartphone className="w-3.5 h-3.5" />
+            )}
+            <span>
+              {remoteSession
+                ? phoneConnected
+                  ? `HP Terhubung (${remoteScanCount})`
+                  : `QR HP (${remoteSession.id})`
+                : 'Hubungkan Scanner HP'}
+            </span>
+          </button>
+
+          {/* Phone-side shortcut: use THIS mobile device to send scans to a laptop */}
+          {onOpenPhoneScannerMode && (
+            <button
+              type="button"
+              onClick={onOpenPhoneScannerMode}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 transition-colors cursor-pointer whitespace-nowrap"
+              title="Buka mode kamera HP untuk mengirim scan ke layar laptop lain"
+            >
+              <Wifi className="w-3.5 h-3.5" />
+              <span>Sambungkan ke Laptop</span>
+            </button>
+          )}
+
           {/* Sound Toggle */}
           <button
             type="button"
@@ -602,7 +788,7 @@ export const ScanBarcodeView: React.FC<ScanBarcodeViewProps> = ({
             title="Aktifkan/matikan bunyi beep scanner kasir"
           >
             {soundEnabled ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
-            <span>{soundEnabled ? 'Suara Beep Aktif' : 'Suara Mati'}</span>
+            <span>{soundEnabled ? 'Suara Beep' : 'Suara Mati'}</span>
           </button>
 
           {/* Processing Mode Toggle: Cart vs Instant */}
@@ -635,6 +821,57 @@ export const ScanBarcodeView: React.FC<ScanBarcodeViewProps> = ({
           </div>
         </div>
       </div>
+
+      {/* Live Wireless Phone Scanner Strip (visible while session is active) */}
+      {remoteSession && (
+        <div
+          className={`px-4 py-3 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs ${
+            phoneConnected
+              ? 'bg-emerald-50/90 border-emerald-200 text-emerald-950'
+              : 'bg-blue-50/80 border-blue-200 text-blue-950'
+          }`}
+        >
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div
+              className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${
+                phoneConnected ? 'bg-emerald-600 text-white' : 'bg-blue-600 text-white'
+              }`}
+            >
+              <Smartphone className="w-4 h-4" />
+            </div>
+            <div className="min-w-0">
+              <p className="font-bold leading-snug">
+                {phoneConnected
+                  ? `${connectedDeviceLabel || 'Kamera HP'} Terhubung — Siap Menerima Scan`
+                  : 'Mode Scanner HP Aktif — Menunggu HP Memindai QR Code'}
+              </p>
+              <p className="text-[11px] opacity-85 font-mono">
+                Kode: {remoteSession.id} · PIN: {remoteSession.pairingToken}
+                {phoneConnected ? ` · ${remoteScanCount} barcode diterima` : ''}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setShowRemoteQrModal(true)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-slate-50 text-slate-800 border border-slate-200 font-semibold transition-colors cursor-pointer whitespace-nowrap"
+            >
+              <QrCode className="w-3.5 h-3.5 text-blue-600" />
+              <span>Tampilkan QR</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleDisconnectRemoteScanner}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-semibold transition-colors cursor-pointer whitespace-nowrap"
+            >
+              <Power className="w-3.5 h-3.5" />
+              <span>Putuskan</span>
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Direction & Status Selector */}
       <div className="bg-white p-4 rounded-2xl border border-slate-200 space-y-3">
@@ -1330,6 +1567,17 @@ export const ScanBarcodeView: React.FC<ScanBarcodeViewProps> = ({
           itemLabel="transaksi"
         />
       </div>
+
+      {/* Wireless Phone Scanner QR Pairing Modal */}
+      <RemoteScannerModal
+        isOpen={showRemoteQrModal}
+        session={remoteSession}
+        phoneConnected={phoneConnected}
+        connectedDeviceLabel={connectedDeviceLabel}
+        remoteScanCount={remoteScanCount}
+        onCloseModal={() => setShowRemoteQrModal(false)}
+        onDisconnectSession={handleDisconnectRemoteScanner}
+      />
     </div>
   );
 };

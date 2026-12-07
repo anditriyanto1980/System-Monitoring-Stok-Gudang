@@ -22,6 +22,7 @@ import {
 
 import { DashboardView } from './views/DashboardView';
 import { ScanBarcodeView } from './views/ScanBarcodeView';
+import { MobileRemoteScannerView } from './views/MobileRemoteScannerView';
 import { MasterBarangView } from './views/MasterBarangView';
 import { StokMasukView } from './views/StokMasukView';
 import { StokKeluarNonPenjualanView } from './views/StokKeluarNonPenjualanView';
@@ -33,9 +34,26 @@ import { LaporanStokView } from './views/LaporanStokView';
 import { PengaturanView } from './views/PengaturanView';
 import { Loader2, RefreshCw } from 'lucide-react';
 
+function getInitialRemoteScanParams(): { active: boolean; sessionId: string; pin: string } {
+  if (typeof window === 'undefined') return { active: false, sessionId: '', pin: '' };
+  const params = new URLSearchParams(window.location.search);
+  const sessionId = (params.get('scanSession') || '').trim();
+  const pin = (params.get('pin') || '').trim();
+  if (sessionId) {
+    return { active: true, sessionId, pin };
+  }
+  return { active: false, sessionId: '', pin: '' };
+}
+
 function WarehouseApp() {
   const { user, loading: authLoading } = useAuth();
   const { showToast } = useToast();
+
+  const [remotePhoneMode, setRemotePhoneMode] = useState<{
+    active: boolean;
+    sessionId: string;
+    pin: string;
+  }>(() => getInitialRemoteScanParams());
 
   const [currentTab, setCurrentTab] = useState<NavTab>('dashboard');
   const [isOpenMobile, setIsOpenMobile] = useState<boolean>(false);
@@ -113,6 +131,22 @@ function WarehouseApp() {
     pengaturan: 'Pengaturan & Pemetaan Alias',
   };
 
+  // Dedicated full-screen Phone Wireless Scanner Mode (when opened via Laptop QR Code or manually)
+  if (remotePhoneMode.active) {
+    return (
+      <MobileRemoteScannerView
+        initialSessionId={remotePhoneMode.sessionId}
+        initialPin={remotePhoneMode.pin}
+        onExitToMainApp={() => {
+          if (typeof window !== 'undefined' && window.location.search) {
+            window.history.replaceState({}, '', window.location.pathname);
+          }
+          setRemotePhoneMode({ active: false, sessionId: '', pin: '' });
+        }}
+      />
+    );
+  }
+
   return (
     <div className="min-h-screen bg-slate-100/70 text-slate-800 flex flex-col font-sans">
       <div className="flex flex-1">
@@ -168,6 +202,9 @@ function WarehouseApp() {
                     products={products}
                     transactions={transactions}
                     onRefreshData={loadData}
+                    onOpenPhoneScannerMode={() =>
+                      setRemotePhoneMode({ active: true, sessionId: '', pin: '' })
+                    }
                   />
                 )}
 
