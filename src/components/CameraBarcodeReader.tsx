@@ -17,6 +17,7 @@ interface CameraBarcodeReaderProps {
   isActive: boolean;
   onDetected: (code: string) => void;
   onClose: () => void;
+  mobileFocused?: boolean;
 }
 
 const SUPPORTED_HTML5_FORMATS = [
@@ -101,6 +102,7 @@ export const CameraBarcodeReader: React.FC<CameraBarcodeReaderProps> = ({
   isActive,
   onDetected,
   onClose,
+  mobileFocused = false,
 }) => {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -121,7 +123,7 @@ export const CameraBarcodeReader: React.FC<CameraBarcodeReaderProps> = ({
   const [errorMsg, setErrorMsg] = useState<string>('');
   const [lastFlashCode, setLastFlashCode] = useState<string | null>(null);
   const [videoRes, setVideoRes] = useState<string>('');
-  const [zoom, setZoom] = useState<1 | 1.5 | 2>(1.5);
+  const [zoom, setZoom] = useState<1 | 1.5 | 2>(mobileFocused ? 1 : 1.5);
   const [highContrast, setHighContrast] = useState<boolean>(true);
   const [mirrored, setMirrored] = useState<boolean>(false);
   const [isScanningFile, setIsScanningFile] = useState<boolean>(false);
@@ -490,12 +492,16 @@ export const CameraBarcodeReader: React.FC<CameraBarcodeReaderProps> = ({
   if (!isActive) return null;
 
   return (
-    <div className="rounded-xl border border-slate-200 bg-slate-950 overflow-hidden">
+    <div
+      className={`rounded-2xl border overflow-hidden bg-slate-950 ${
+        mobileFocused ? 'border-slate-800 shadow-xl' : 'rounded-xl border-slate-200'
+      }`}
+    >
       {/* Camera Top Controls */}
       <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 bg-slate-900 border-b border-slate-800 text-white">
         <div className="flex items-center gap-2 text-xs font-semibold">
           <Camera className="w-4 h-4 text-blue-400 shrink-0" />
-          <span>Pemindai Kamera</span>
+          <span>{mobileFocused ? 'Kamera Scan' : 'Pemindai Kamera'}</span>
           {status === 'RUNNING' && videoRes && (
             <span className="text-[11px] font-mono font-normal text-slate-400">· {videoRes}</span>
           )}
@@ -506,10 +512,10 @@ export const CameraBarcodeReader: React.FC<CameraBarcodeReaderProps> = ({
             <select
               value={selectedCameraId}
               onChange={(e) => setSelectedCameraId(e.target.value)}
-              className="text-[11px] bg-slate-800 border border-slate-700 text-slate-200 rounded-lg px-2 py-1 focus:outline-hidden max-w-[140px] truncate"
+              className="text-[11px] bg-slate-800 border border-slate-700 text-slate-200 rounded-lg px-2 py-1.5 focus:outline-hidden max-w-[140px] truncate"
               aria-label="Pilih Kamera"
             >
-              <option value="">Kamera Default</option>
+              <option value="">Kamera Utama</option>
               {cameras.map((cam, idx) => (
                 <option key={cam.id} value={cam.id}>
                   {cam.label || `Kamera ${idx + 1}`}
@@ -520,16 +526,20 @@ export const CameraBarcodeReader: React.FC<CameraBarcodeReaderProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap"
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap"
           >
             <CameraOff className="w-3.5 h-3.5" />
-            <span>Tutup</span>
+            <span>{mobileFocused ? 'Jeda' : 'Tutup'}</span>
           </button>
         </div>
       </div>
 
       {/* Live Video Viewport */}
-      <div className="relative aspect-video bg-slate-950 overflow-hidden flex items-center justify-center">
+      <div
+        className={`relative bg-slate-950 overflow-hidden flex items-center justify-center ${
+          mobileFocused ? 'aspect-[4/3]' : 'aspect-video'
+        }`}
+      >
         <video
           ref={videoRef}
           playsInline
@@ -546,7 +556,7 @@ export const CameraBarcodeReader: React.FC<CameraBarcodeReaderProps> = ({
         {/* Wide 1D Barcode Targeting Overlay */}
         {status === 'RUNNING' && (
           <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-            <div className="w-[84%] h-[48%] rounded-xl border-2 border-white/80 shadow-[0_0_0_9999px_rgba(2,6,23,0.42)] relative flex items-center justify-center">
+            <div className="w-[86%] h-[46%] rounded-xl border-2 border-white/80 shadow-[0_0_0_9999px_rgba(2,6,23,0.42)] relative flex items-center justify-center">
               {/* Red horizontal laser alignment guide for 1D barcodes */}
               <div className="w-[92%] h-[2px] bg-rose-500/90 shadow-[0_0_8px_rgba(244,63,94,0.8)]" />
               {/* Corner brackets */}
@@ -581,10 +591,9 @@ export const CameraBarcodeReader: React.FC<CameraBarcodeReaderProps> = ({
         )}
       </div>
 
-      {/* Webcam Helper Toolbar (Zoom, Contrast Boost, Mirror, Scan Photo) */}
+      {/* Camera Helper Toolbar */}
       <div className="px-3.5 py-2.5 bg-slate-900 border-t border-slate-800 space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
-          {/* Digital Zoom Buttons — critical for fixed-focus laptop webcams */}
           <div className="flex items-center gap-1 text-slate-300">
             <ZoomIn className="w-3.5 h-3.5 text-slate-400 mr-0.5" />
             {([1, 1.5, 2] as const).map((z) => (
@@ -592,7 +601,7 @@ export const CameraBarcodeReader: React.FC<CameraBarcodeReaderProps> = ({
                 key={z}
                 type="button"
                 onClick={() => setZoom(z)}
-                className={`px-2 py-0.5 rounded font-mono font-semibold transition-colors cursor-pointer ${
+                className={`min-h-[32px] px-2.5 py-1 rounded-md font-mono font-semibold transition-colors cursor-pointer ${
                   zoom === z
                     ? 'bg-blue-600 text-white'
                     : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
@@ -607,30 +616,32 @@ export const CameraBarcodeReader: React.FC<CameraBarcodeReaderProps> = ({
             <button
               type="button"
               onClick={() => setHighContrast((prev) => !prev)}
-              className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg font-medium transition-colors cursor-pointer ${
+              className={`min-h-[32px] inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-medium transition-colors cursor-pointer ${
                 highContrast
                   ? 'bg-emerald-600/20 text-emerald-300 border border-emerald-500/40'
                   : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
               }`}
-              title="Tingkatkan kontras hitam-putih agar barcode lebih mudah terbaca di webcam laptop"
+              title="Tingkatkan kontras hitam-putih agar barcode lebih mudah terbaca"
             >
               <Contrast className="w-3 h-3" />
-              <span>Kontras {highContrast ? 'Tinggi' : 'Normal'}</span>
+              <span>Kontras</span>
             </button>
 
-            <button
-              type="button"
-              onClick={() => setMirrored((prev) => !prev)}
-              className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg font-medium transition-colors cursor-pointer ${
-                mirrored
-                  ? 'bg-blue-600/25 text-blue-300 border border-blue-500/40'
-                  : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
-              }`}
-              title="Balik tampilan preview kamera"
-            >
-              <FlipHorizontal2 className="w-3 h-3" />
-              <span>Mirror</span>
-            </button>
+            {!mobileFocused && (
+              <button
+                type="button"
+                onClick={() => setMirrored((prev) => !prev)}
+                className={`min-h-[32px] inline-flex items-center gap-1 px-2 py-1 rounded-lg font-medium transition-colors cursor-pointer ${
+                  mirrored
+                    ? 'bg-blue-600/25 text-blue-300 border border-blue-500/40'
+                    : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
+                }`}
+                title="Balik tampilan preview kamera"
+              >
+                <FlipHorizontal2 className="w-3 h-3" />
+                <span>Mirror</span>
+              </button>
+            )}
 
             <input
               ref={fileInputRef}
@@ -644,7 +655,7 @@ export const CameraBarcodeReader: React.FC<CameraBarcodeReaderProps> = ({
               type="button"
               disabled={isScanningFile}
               onClick={() => fileInputRef.current?.click()}
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold transition-colors cursor-pointer disabled:opacity-50"
+              className="min-h-[32px] inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold transition-colors cursor-pointer disabled:opacity-50"
             >
               <ImageUp className="w-3 h-3" />
               <span>{isScanningFile ? 'Membaca...' : 'Scan Foto'}</span>
@@ -652,9 +663,11 @@ export const CameraBarcodeReader: React.FC<CameraBarcodeReaderProps> = ({
           </div>
         </div>
 
-        <p className="text-[11px] text-slate-400 leading-snug">
-          Tips kamera laptop: pegang barcode sejajar garis merah pada jarak <strong>15–25 cm</strong> (jangan terlalu dekat agar lensa laptop tidak buram) di tempat terang, atau gunakan tombol <strong>Zoom 1.5x / 2x</strong>.
-        </p>
+        {!mobileFocused && (
+          <p className="text-[11px] text-slate-400 leading-snug">
+            Tips kamera laptop: pegang barcode sejajar garis merah pada jarak <strong>15–25 cm</strong> (jangan terlalu dekat agar lensa laptop tidak buram) di tempat terang, atau gunakan tombol <strong>Zoom 1.5x / 2x</strong>.
+          </p>
+        )}
 
         {fileFeedback && (
           <p className="text-[11px] text-amber-300 bg-amber-950/60 border border-amber-800/60 rounded-lg px-2.5 py-1.5">

@@ -2,13 +2,14 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { Product } from '../types/inventory';
 import { StockNotificationCenter } from './StockNotificationCenter';
-import { LogIn, LogOut, Clock, Menu, ShieldCheck, Bell, AlertTriangle } from 'lucide-react';
+import { LogIn, LogOut, Clock, Menu, ShieldCheck, Bell, Smartphone } from 'lucide-react';
 
 interface HeaderProps {
   onToggleSidebar: () => void;
   activeTabTitle: string;
   products?: Product[];
   onNavigateToRestock?: (productId: string) => void;
+  onOpenMobileScanner?: () => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -16,8 +17,9 @@ export const Header: React.FC<HeaderProps> = ({
   activeTabTitle,
   products = [],
   onNavigateToRestock = () => {},
+  onOpenMobileScanner,
 }) => {
-  const { user, openLoginModal, logout } = useAuth();
+  const { user, isMobileDevice, openLoginModal, logout } = useAuth();
   const [wibTime, setWibTime] = useState<string>('');
   const [isNotificationOpen, setIsNotificationOpen] = useState<boolean>(false);
 
@@ -82,6 +84,17 @@ export const Header: React.FC<HeaderProps> = ({
         </div>
 
         <div className="flex items-center gap-2 md:gap-3 shrink-0">
+          {isMobileDevice && onOpenMobileScanner && (
+            <button
+              type="button"
+              onClick={onOpenMobileScanner}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-xs touch-manipulation cursor-pointer whitespace-nowrap"
+              title="Kembali ke Mode Fokus Scan HP"
+            >
+              <Smartphone className="w-3.5 h-3.5 shrink-0" />
+              <span>Scanner HP</span>
+            </button>
+          )}
           {/* Notification Center Trigger */}
           <button
             onClick={() => setIsNotificationOpen(true)}

@@ -39,12 +39,14 @@ const AuthContext = createContext<AuthContextType>({
   clearAuthError: () => {},
 });
 
-// Device detection helper
+// Device detection helper (targets smartphones without affecting desktop/laptop web)
 export const checkIsMobileDevice = (): boolean => {
   if (typeof window === 'undefined' || typeof navigator === 'undefined') return false;
-  const userAgent = navigator.userAgent || navigator.vendor || (window as any).opera || '';
-  return /android|iphone|ipad|ipod|blackberry|iemobile|opera mini|mobile/i.test(userAgent.toLowerCase()) ||
-    (window.innerWidth <= 768 && ('ontouchstart' in window || navigator.maxTouchPoints > 0));
+  const userAgent = (navigator.userAgent || navigator.vendor || (window as any).opera || '').toLowerCase();
+  const isPhoneUA = /android.*mobile|iphone|ipod|blackberry|iemobile|opera mini|windows phone/i.test(userAgent);
+  const isTouchNarrow =
+    window.innerWidth <= 768 && ('ontouchstart' in window || navigator.maxTouchPoints > 0);
+  return isPhoneUA || isTouchNarrow;
 };
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {

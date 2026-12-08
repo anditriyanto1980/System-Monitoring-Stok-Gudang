@@ -46,7 +46,7 @@ function getInitialRemoteScanParams(): { active: boolean; sessionId: string; pin
 }
 
 function WarehouseApp() {
-  const { user, loading: authLoading } = useAuth();
+  const { user, loading: authLoading, isMobileDevice } = useAuth();
   const { showToast } = useToast();
 
   const [remotePhoneMode, setRemotePhoneMode] = useState<{
@@ -54,6 +54,7 @@ function WarehouseApp() {
     sessionId: string;
     pin: string;
   }>(() => getInitialRemoteScanParams());
+  const [forceFullWebOnMobile, setForceFullWebOnMobile] = useState<boolean>(false);
 
   const [currentTab, setCurrentTab] = useState<NavTab>('dashboard');
   const [isOpenMobile, setIsOpenMobile] = useState<boolean>(false);
@@ -131,17 +132,22 @@ function WarehouseApp() {
     pengaturan: 'Pengaturan & Pemetaan Alias',
   };
 
-  // Dedicated full-screen Phone Wireless Scanner Mode (when opened via Laptop QR Code or manually)
-  if (remotePhoneMode.active) {
+  // Dedicated Mobile-Only Focused Handheld Scanner (or explicit QR Remote Pairing Mode)
+  if (remotePhoneMode.active || (isMobileDevice && !forceFullWebOnMobile)) {
     return (
       <MobileRemoteScannerView
         initialSessionId={remotePhoneMode.sessionId}
         initialPin={remotePhoneMode.pin}
+        initialSubMode={remotePhoneMode.active ? 'REMOTE' : 'STANDALONE'}
+        products={products}
+        isLoadingProducts={isLoadingData}
+        onRefreshData={loadData}
         onExitToMainApp={() => {
           if (typeof window !== 'undefined' && window.location.search) {
             window.history.replaceState({}, '', window.location.pathname);
           }
           setRemotePhoneMode({ active: false, sessionId: '', pin: '' });
+          setForceFullWebOnMobile(true);
         }}
       />
     );
@@ -170,6 +176,7 @@ function WarehouseApp() {
               setRestockProductId(pId);
               setCurrentTab('stok-masuk');
             }}
+            onOpenMobileScanner={() => setForceFullWebOnMobile(false)}
           />
 
           <main className="flex-1 p-4 md:p-8 max-w-7xl w-full mx-auto">
