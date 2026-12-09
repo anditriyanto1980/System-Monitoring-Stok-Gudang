@@ -127,6 +127,7 @@ export const StokMasukView: React.FC<StokMasukViewProps> = ({
   // Filter history
   const [searchHistory, setSearchHistory] = useState<string>('');
   const [filterType, setFilterType] = useState<'ALL' | 'MASUK' | 'RETUR'>('ALL');
+  const [isFormExpanded, setIsFormExpanded] = useState<boolean>(true);
 
   const activeProducts = useMemo(() => products.filter((p) => p.isActive), [products]);
 
@@ -487,392 +488,407 @@ export const StokMasukView: React.FC<StokMasukViewProps> = ({
   };
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div className="space-y-5">
+      {/* Page Top Header */}
+      <div className="bg-white px-5 py-4 rounded-2xl border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h2 className="text-xl font-bold text-slate-800">Pencatatan Stok Masuk</h2>
+          <h2 className="text-lg font-bold text-slate-900 tracking-tight">Pencatatan Stok Masuk</h2>
           <p className="text-xs text-slate-500 mt-0.5">
-            Penerimaan barang dari vendor, supplier, atau retur pesanan yang layak simpan
+            Penerimaan barang dari vendor, konsinyasi, atau retur konsumen yang otomatis menambah saldo gudang.
           </p>
         </div>
-        <div className="flex items-center gap-2">
-          <span className="text-xs font-semibold px-3 py-1.5 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200">
-            Penambahan Otomatis ke Saldo Gudang
-          </span>
+
+        <div className="flex flex-wrap items-center gap-4 shrink-0">
+          <div className="hidden md:flex items-center gap-2 text-xs text-slate-500 tabular-nums">
+            <span>
+              <strong className="font-semibold text-slate-800">{inTransactions.length}</strong> transaksi
+            </span>
+            <span aria-hidden="true">·</span>
+            <span>
+              <strong className="font-semibold text-emerald-700">{regularInCount}</strong> reguler
+            </span>
+            <span aria-hidden="true">·</span>
+            <span>
+              <strong className="font-semibold text-blue-700">{returCount}</strong> retur
+            </span>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setIsFormExpanded((prev) => !prev)}
+            className={`px-3.5 py-2 rounded-xl text-xs font-semibold border transition-colors cursor-pointer whitespace-nowrap flex items-center gap-1.5 ${
+              isFormExpanded
+                ? 'bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-200'
+                : 'bg-emerald-600 hover:bg-emerald-700 text-white border-emerald-600'
+            }`}
+          >
+            <Plus className={`w-3.5 h-3.5 transition-transform ${isFormExpanded ? 'rotate-45' : ''}`} />
+            <span>{isFormExpanded ? 'Tutup Form Input' : 'Catat Stok Masuk'}</span>
+          </button>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Input Form (5 cols) */}
-        <div className={`lg:col-span-5 bg-white p-6 rounded-2xl border shadow-xs transition-colors ${
-          type === 'RETUR' ? 'border-blue-300 ring-2 ring-blue-500/10' : 'border-slate-200'
-        }`}>
-          <div className="pb-3 border-b border-slate-100 flex items-center justify-between">
-            <h3 className="text-sm font-bold text-slate-800 flex items-center gap-2">
+      {/* Collapsible Full-Width Compact Entry Form */}
+      {isFormExpanded && (
+        <div
+          className={`bg-white p-5 rounded-2xl border transition-colors ${
+            type === 'RETUR' ? 'border-blue-300' : 'border-slate-200'
+          }`}
+        >
+          {/* Form Header + Type Switcher */}
+          <div className="pb-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
               {type === 'RETUR' ? (
-                <>
-                  <RotateCcw className="w-4 h-4 text-blue-600 animate-spin-reverse" />
-                  <span className="text-blue-900">Form Retur Konsumen (Barang Diterima)</span>
-                </>
+                <RotateCcw className="w-4 h-4 text-blue-600 shrink-0" />
               ) : (
-                <>
-                  <ArrowDownLeft className="w-4 h-4 text-emerald-600" />
-                  <span>Form Penerimaan Stok Reguler</span>
-                </>
+                <ArrowDownLeft className="w-4 h-4 text-emerald-600 shrink-0" />
               )}
-            </h3>
-            {type === 'RETUR' && (
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 border border-blue-200">
-                Data Retur Tercatat
-              </span>
-            )}
+              <h3 className="text-sm font-bold text-slate-900">
+                {type === 'RETUR'
+                  ? 'Form Retur Konsumen (Barang Diterima Kembali)'
+                  : 'Form Penerimaan Stok Reguler (Vendor)'}
+              </h3>
+            </div>
+
+            <div className="inline-flex items-center gap-1 p-1 bg-slate-100 rounded-xl border border-slate-200 text-xs self-start sm:self-auto">
+              <button
+                type="button"
+                onClick={() => setType('MASUK')}
+                className={`px-3 py-1.5 rounded-lg font-semibold transition-all cursor-pointer whitespace-nowrap ${
+                  type === 'MASUK'
+                    ? 'bg-emerald-600 text-white shadow-2xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                Penerimaan Reguler
+              </button>
+              <button
+                type="button"
+                onClick={() => setType('RETUR')}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-semibold transition-all cursor-pointer whitespace-nowrap ${
+                  type === 'RETUR'
+                    ? 'bg-blue-600 text-white shadow-2xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>Retur Konsumen</span>
+              </button>
+            </div>
           </div>
 
-          <form onSubmit={handleSubmit} className="space-y-4 mt-4 text-xs">
-            {/* Tipe Penerimaan */}
-            <div>
-              <label className="block font-semibold text-slate-700 mb-1">
-                Pilih Jenis Transaksi Masuk
-              </label>
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={() => setType('MASUK')}
-                  className={`py-2 px-3 rounded-xl border text-center font-medium transition-all ${
-                    type === 'MASUK'
-                      ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs font-bold'
-                      : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
-                  }`}
-                >
-                  Penerimaan Reguler (Vendor)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setType('RETUR')}
-                  className={`py-2 px-3 rounded-xl border text-center font-medium transition-all flex items-center justify-center gap-1.5 ${
-                    type === 'RETUR'
-                      ? 'bg-blue-600 text-white border-blue-600 shadow-xs font-bold'
-                      : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
-                  }`}
-                >
-                  <RotateCcw className="w-3.5 h-3.5" />
-                  <span>Retur Konsumen / Pembeli</span>
-                </button>
-              </div>
-              {type === 'RETUR' && (
-                <p className="mt-1.5 text-[11px] text-blue-700 bg-blue-50 p-2 rounded-lg border border-blue-100 leading-relaxed">
-                  💡 <strong>Catatan Retur:</strong> Barang yang diterima kembali akan otomatis menambah kuantitas stok gudang dan tersimpan dengan label <strong>RETUR</strong> untuk audit data pengembalian barang.
-                </p>
-              )}
-            </div>
+          {type === 'RETUR' && (
+            <p className="mt-3 text-xs text-blue-800 bg-blue-50/70 px-3.5 py-2 rounded-xl border border-blue-200/80">
+              Barang retur yang disimpan akan menambah stok gudang dan tercatat berlabel <strong>RETUR</strong> untuk audit pengembalian barang.
+            </p>
+          )}
 
-            {/* Tanggal Transaksi */}
-            <div>
-              <label className="block font-semibold text-slate-700 mb-1">
-                {type === 'RETUR' ? 'Tanggal Barang Diterima Kembali' : 'Tanggal Barang Diterima di Gudang'}{' '}
-                <span className="text-rose-500">*</span>
-              </label>
-              <input
-                type="date"
-                required
-                value={date}
-                onChange={(e) => setDate(e.target.value)}
-                className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:outline-hidden focus:border-blue-500 text-slate-800"
-              />
-            </div>
-
-            {/* Nomor Consignment (Konsinyasi) */}
-            <div>
-              <label className="block font-semibold text-slate-700 mb-1 flex items-center justify-between">
-                <span>Nomor Consignment (Konsinyasi)</span>
-                {type === 'MASUK' && (
-                  <span className="text-[10px] font-bold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded border border-indigo-200">
-                    Penerimaan Reguler
-                  </span>
-                )}
-              </label>
-              <input
-                type="text"
-                placeholder="Contoh: CSG-2026-001 / NO-KONSINYASI-99"
-                value={consignmentNo}
-                onChange={(e) => setConsignmentNo(e.target.value)}
-                className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:outline-hidden focus:border-indigo-500 text-slate-800 font-mono text-xs"
-              />
-              <p className="text-[10px] text-slate-400 mt-1">
-                Nomor identitas konsinyasi / consignment penerimaan barang dari vendor partner
-              </p>
-            </div>
-
-            {/* Nomor Dokumen / Referensi */}
-            <div>
-              <label className="block font-semibold text-slate-700 mb-1">
-                {type === 'RETUR'
-                  ? 'No. Resi Retur / No. Pesanan / Order ID Marketplace'
-                  : 'Nomor Dokumen / PO / Surat Jalan (Opsional)'}
-              </label>
-              <input
-                type="text"
-                placeholder={
-                  type === 'RETUR'
-                    ? 'Contoh: SPXID-0982312 atau ORD-SHOPEE-9912'
-                    : 'Contoh: PO-2026-001 / SJ-0091'
-                }
-                value={referenceNo}
-                onChange={(e) => setReferenceNo(e.target.value)}
-                className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:outline-hidden focus:border-blue-500 text-slate-800"
-              />
-            </div>
-
-            {/* List Barang */}
-            <div>
-              <div className="flex items-center justify-between mb-2">
-                <label className="font-semibold text-slate-700">Daftar Barang Masuk</label>
-                <button
-                  type="button"
-                  onClick={handleAddItem}
-                  className="flex items-center gap-1 text-[11px] font-semibold text-blue-600 hover:text-blue-700"
-                >
-                  <Plus className="w-3.5 h-3.5" /> Tambah Baris
-                </button>
-              </div>
-
-              <div className="space-y-2.5">
-                {items.map((it, idx) => {
-                  const selectedProd = products.find((p) => p.id === it.productId);
-                  return (
-                    <div
-                      key={idx}
-                      className="flex items-start gap-2 p-2.5 bg-slate-50 rounded-xl border border-slate-200 relative transition-all"
-                      style={{ zIndex: (items.length - idx) * 5 + 10 }}
-                    >
-                      <div className="flex-1 min-w-0">
-                        <ProductCombobox
-                          required
-                          products={activeProducts}
-                          value={it.productId}
-                          onChange={(val) => handleItemChange(idx, 'productId', val)}
-                          placeholder="Ketik nama barang / SKU..."
-                          stockPrefix="Stok"
-                        />
-                        {selectedProd && (
-                          <p className="text-[10px] text-slate-500 mt-1 pl-1">
-                            Stok saat ini: <strong className="text-slate-700">{selectedProd.currentStock}</strong> &rarr; Setelah masuk:{' '}
-                            <span className="font-bold text-emerald-600 font-mono">
-                              {selectedProd.currentStock + (Number(it.qty) || 0)} unit
-                            </span>
-                          </p>
-                        )}
-                      </div>
-
-                      <div className="w-24 shrink-0">
-                        <input
-                          type="number"
-                          min="1"
-                          required
-                          placeholder="Qty"
-                          value={it.qty}
-                          onChange={(e) =>
-                            handleItemChange(idx, 'qty', Math.max(1, Number(e.target.value)))
-                          }
-                          className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-xl text-xs font-bold text-right focus:outline-hidden focus:border-blue-500 text-slate-800"
-                        />
-                      </div>
-
-                      {items.length > 1 && (
-                        <button
-                          type="button"
-                          onClick={() => handleRemoveItem(idx)}
-                          className="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg hover:bg-rose-50 transition-colors mt-0.5"
-                          title="Hapus baris ini"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Catatan */}
-            <div>
-              <label className="block font-semibold text-slate-700 mb-1">
-                {type === 'RETUR' ? 'Alasan Retur / Kondisi Fisik Barang' : 'Catatan / Keterangan (Opsional)'}
-              </label>
-              <textarea
-                rows={2}
-                placeholder={
-                  type === 'RETUR'
-                    ? 'Contoh: Konsumen salah pilih warna, barang kondisi segel baik & siap jual kembali...'
-                    : 'Keterangan tambahan...'
-                }
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:outline-hidden focus:border-blue-500 text-slate-800"
-              />
-            </div>
-
-            <button
-              type="submit"
-              disabled={isSubmitting}
-              className={`w-full py-2.5 rounded-xl font-bold shadow-xs transition-all disabled:opacity-50 text-xs text-white flex items-center justify-center gap-2 ${
-                type === 'RETUR'
-                  ? 'bg-blue-600 hover:bg-blue-700 active:scale-95'
-                  : 'bg-emerald-600 hover:bg-emerald-700 active:scale-95'
-              }`}
-            >
-              {isSubmitting ? (
-                <span>Menyimpan...</span>
-              ) : type === 'RETUR' ? (
-                <>
-                  <RotateCcw className="w-4 h-4" />
-                  <span>Simpan Retur & Tambahkan ke Stok Gudang</span>
-                </>
-              ) : (
-                <span>Simpan Transaksi Stok Masuk</span>
-              )}
-            </button>
-          </form>
-        </div>
-
-        {/* History Table (7 cols) */}
-        <div className="lg:col-span-7 bg-white rounded-2xl border border-slate-200 shadow-xs flex flex-col overflow-hidden">
-          <div className="p-4 border-b border-slate-200 flex flex-col gap-3">
-            {/* Header Title & Export Action Button */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <form onSubmit={handleSubmit} className="mt-4 space-y-4 text-xs">
+            {/* Row 1: 3-Column Metadata */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div>
-                <div className="flex items-center gap-2">
-                  <h3 className="text-sm font-bold text-slate-800">Riwayat Stok Masuk & Consignment</h3>
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">
-                    {stockInHistory.length} data
-                  </span>
-                </div>
-                <p className="text-[11px] text-slate-500">
-                  Catatan penerimaan stok vendor, pengembalian retur, dan nomor konsinyasi
-                </p>
+                <label className="block font-semibold text-slate-700 mb-1.5">
+                  {type === 'RETUR' ? 'Tanggal Barang Diterima Kembali' : 'Tanggal Diterima di Gudang'}{' '}
+                  <span className="text-rose-500">*</span>
+                </label>
+                <input
+                  type="date"
+                  required
+                  value={date}
+                  onChange={(e) => setDate(e.target.value)}
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:outline-hidden focus:border-blue-500 text-slate-800 font-mono"
+                />
               </div>
 
-              {/* Action Buttons: Download Excel / Modal Export */}
-              <div className="flex items-center gap-2 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => setShowExportModal(true)}
-                  className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition-all shadow-xs flex items-center gap-1.5 active:scale-95 cursor-pointer"
-                  title="Buka Menu Download Laporan Excel Berdasarkan Kriteria Tanggal / Pilihan"
-                >
-                  <FileSpreadsheet className="w-3.5 h-3.5" />
-                  <span>Download Laporan Excel</span>
-                </button>
-              </div>
-            </div>
-
-            {/* Filter Toolbar: Mode Periode & Search */}
-            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 pt-2 border-t border-slate-100">
-              {/* Period Filter Modes: Semua Waktu, Per Tanggal, Per Bulan */}
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className="text-[11px] text-slate-400 font-medium mr-1 flex items-center gap-1">
-                  <CalendarDays className="w-3.5 h-3.5 text-slate-400" />
-                  Periode:
-                </span>
-                <div className="inline-flex rounded-lg bg-slate-100 p-0.5 text-xs">
-                  <button
-                    type="button"
-                    onClick={() => setDateFilterMode('ALL')}
-                    className={`px-2.5 py-1 rounded-md font-semibold transition-all ${
-                      dateFilterMode === 'ALL'
-                        ? 'bg-white text-slate-800 shadow-xs'
-                        : 'text-slate-500 hover:text-slate-800'
-                    }`}
-                  >
-                    Semua Waktu
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setDateFilterMode('DATE')}
-                    className={`px-2.5 py-1 rounded-md font-semibold transition-all ${
-                      dateFilterMode === 'DATE'
-                        ? 'bg-white text-slate-800 shadow-xs'
-                        : 'text-slate-500 hover:text-slate-800'
-                    }`}
-                  >
-                    Per Tanggal
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setDateFilterMode('MONTH')}
-                    className={`px-2.5 py-1 rounded-md font-semibold transition-all ${
-                      dateFilterMode === 'MONTH'
-                        ? 'bg-white text-slate-800 shadow-xs'
-                        : 'text-slate-500 hover:text-slate-800'
-                    }`}
-                  >
-                    Per Bulan & Tahun
-                  </button>
-                </div>
-
-                {/* Specific Date Picker */}
-                {dateFilterMode === 'DATE' && (
-                  <input
-                    type="date"
-                    value={filterDate}
-                    onChange={(e) => setFilterDate(e.target.value)}
-                    className="px-2.5 py-1 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-hidden font-medium text-slate-700 ml-1"
-                  />
-                )}
-
-                {/* Month & Year Selectors */}
-                {dateFilterMode === 'MONTH' && (
-                  <div className="flex items-center gap-1 ml-1">
-                    <select
-                      value={filterMonth}
-                      onChange={(e) => setFilterMonth(Number(e.target.value))}
-                      className="px-2 py-1 text-xs bg-slate-50 border border-slate-200 rounded-lg font-medium text-slate-700 focus:outline-hidden"
-                    >
-                      {MONTH_NAMES.map((m, idx) => (
-                        <option key={m} value={idx + 1}>
-                          {m}
-                        </option>
-                      ))}
-                    </select>
-                    <select
-                      value={filterYear}
-                      onChange={(e) => setFilterYear(Number(e.target.value))}
-                      className="px-2 py-1 text-xs bg-slate-50 border border-slate-200 rounded-lg font-medium text-slate-700 focus:outline-hidden"
-                    >
-                      {AVAILABLE_YEARS.map((y) => (
-                        <option key={y} value={y}>
-                          {y}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                )}
-              </div>
-
-              {/* Search Box */}
-              <div className="flex items-center gap-2">
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1.5">
+                  Nomor Consignment (Konsinyasi)
+                </label>
                 <input
                   type="text"
-                  placeholder="Cari barang / ref / consignment..."
-                  value={searchHistory}
-                  onChange={(e) => setSearchHistory(e.target.value)}
-                  className="px-2.5 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg w-full sm:w-56 focus:bg-white focus:outline-hidden focus:border-blue-400"
+                  placeholder="Contoh: CSG-2026-001 / NO-KONSINYASI-99"
+                  value={consignmentNo}
+                  onChange={(e) => setConsignmentNo(e.target.value)}
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:outline-hidden focus:border-indigo-500 text-slate-800 font-mono"
+                />
+              </div>
+
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1.5">
+                  {type === 'RETUR'
+                    ? 'No. Resi Retur / Order ID'
+                    : 'No. Dokumen / PO / Surat Jalan (Opsional)'}
+                </label>
+                <input
+                  type="text"
+                  placeholder={
+                    type === 'RETUR'
+                      ? 'Contoh: SPXID-0982312 / ORD-9912'
+                      : 'Contoh: PO-2026-001 / SJ-0091'
+                  }
+                  value={referenceNo}
+                  onChange={(e) => setReferenceNo(e.target.value)}
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:outline-hidden focus:border-blue-500 text-slate-800"
                 />
               </div>
             </div>
 
-            {/* Quick Filter Tabs: All, Reguler, Retur */}
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-100 text-xs">
-              <div className="flex items-center gap-1.5 flex-wrap">
-                <span className="text-[11px] text-slate-400 font-medium">Tipe:</span>
+            {/* Row 2: Items List (7 cols) + Notes & Submit (5 cols) */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start pt-1">
+              <div className="lg:col-span-7 space-y-2">
+                <div className="flex items-center justify-between">
+                  <label className="font-semibold text-slate-700">Daftar Barang Masuk</label>
+                  <button
+                    type="button"
+                    onClick={handleAddItem}
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 hover:text-blue-700 cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Tambah Baris</span>
+                  </button>
+                </div>
+
+                <div className="space-y-2">
+                  {items.map((it, idx) => {
+                    const selectedProd = products.find((p) => p.id === it.productId);
+                    return (
+                      <div
+                        key={idx}
+                        className="flex items-start gap-2.5 p-2.5 bg-slate-50 rounded-xl border border-slate-200 relative"
+                        style={{ zIndex: (items.length - idx) * 5 + 10 }}
+                      >
+                        <div className="flex-1 min-w-0">
+                          <ProductCombobox
+                            required
+                            products={activeProducts}
+                            value={it.productId}
+                            onChange={(val) => handleItemChange(idx, 'productId', val)}
+                            placeholder="Ketik nama barang / SKU..."
+                            stockPrefix="Stok"
+                          />
+                          {selectedProd && (
+                            <p className="text-[11px] text-slate-500 mt-1 pl-1 tabular-nums">
+                              Stok saat ini: <strong className="text-slate-700">{selectedProd.currentStock.toLocaleString()}</strong> &rarr; Setelah masuk:{' '}
+                              <span className="font-bold text-emerald-600 font-mono">
+                                {(selectedProd.currentStock + (Number(it.qty) || 0)).toLocaleString()} unit
+                              </span>
+                            </p>
+                          )}
+                        </div>
+
+                        <div className="w-28 shrink-0">
+                          <div className="flex items-center bg-white border border-slate-300 rounded-xl overflow-hidden focus-within:border-blue-500">
+                            <span className="pl-2.5 text-[11px] text-slate-400 font-medium select-none">
+                              Qty
+                            </span>
+                            <input
+                              type="number"
+                              min="1"
+                              required
+                              value={it.qty}
+                              onChange={(e) =>
+                                handleItemChange(idx, 'qty', Math.max(1, Number(e.target.value)))
+                              }
+                              className="w-full px-2 py-2 text-xs font-bold font-mono tabular-nums text-right focus:outline-hidden text-slate-800"
+                            />
+                          </div>
+                        </div>
+
+                        {items.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveItem(idx)}
+                            className="p-2 text-slate-400 hover:text-rose-600 rounded-lg hover:bg-rose-50 transition-colors cursor-pointer"
+                            title="Hapus baris ini"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="lg:col-span-5 space-y-3">
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1.5">
+                    {type === 'RETUR'
+                      ? 'Alasan Retur / Kondisi Fisik Barang'
+                      : 'Catatan / Keterangan (Opsional)'}
+                  </label>
+                  <textarea
+                    rows={2}
+                    placeholder={
+                      type === 'RETUR'
+                        ? 'Contoh: Konsumen salah pilih warna, segel baik & siap jual kembali...'
+                        : 'Keterangan tambahan penerimaan barang...'
+                    }
+                    value={notes}
+                    onChange={(e) => setNotes(e.target.value)}
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:outline-hidden focus:border-blue-500 text-slate-800"
+                  />
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={isSubmitting}
+                  className={`w-full py-2.5 px-4 rounded-xl font-bold transition-all disabled:opacity-50 text-xs text-white flex items-center justify-center gap-2 cursor-pointer ${
+                    type === 'RETUR'
+                      ? 'bg-blue-600 hover:bg-blue-700 active:scale-[0.99]'
+                      : 'bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99]'
+                  }`}
+                >
+                  {isSubmitting ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      <span>Menyimpan...</span>
+                    </>
+                  ) : type === 'RETUR' ? (
+                    <>
+                      <RotateCcw className="w-4 h-4" />
+                      <span>Simpan Retur &amp; Tambah ke Stok</span>
+                    </>
+                  ) : (
+                    <>
+                      <CheckCircle2 className="w-4 h-4" />
+                      <span>Simpan Transaksi Stok Masuk</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Full-Width History & Consignment Table */}
+      <div className="bg-white rounded-2xl border border-slate-200 flex flex-col overflow-hidden">
+        <div className="p-4 sm:p-5 border-b border-slate-200 space-y-3.5">
+          {/* Table Header Title & Export Actions */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <div className="flex items-center gap-2 text-sm">
+                <h3 className="font-bold text-slate-900">Riwayat Stok Masuk &amp; Consignment</h3>
+                <span className="text-xs text-slate-400" aria-hidden="true">·</span>
+                <span className="text-xs font-medium text-slate-500 tabular-nums">
+                  {stockInHistory.length} data
+                </span>
+              </div>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Catatan penerimaan stok vendor, pengembalian retur, dan nomor konsinyasi
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              {stockInHistory.length > 0 && (
+                <button
+                  type="button"
+                  onClick={handleExportFiltered}
+                  className="px-3 py-2 rounded-xl text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 transition-colors inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                  title="Unduh data yang sedang tampil di tabel langsung ke Excel"
+                >
+                  <Download className="w-3.5 h-3.5 text-emerald-600" />
+                  <span>Unduh Tampilan Ini ({stockInHistory.length})</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setShowExportModal(true)}
+                className="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition-colors inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                title="Buka Menu Download Laporan Excel Berdasarkan Kriteria Tanggal / Pilihan"
+              >
+                <FileSpreadsheet className="w-3.5 h-3.5" />
+                <span>Download Laporan Excel</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Unified Filter Toolbar: Period + Type + Search */}
+          <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3 pt-3 border-t border-slate-100">
+            <div className="flex flex-wrap items-center gap-2.5">
+              {/* Period Filter Segmented Control */}
+              <div className="inline-flex items-center rounded-xl bg-slate-100 p-1 text-xs">
+                <button
+                  type="button"
+                  onClick={() => setDateFilterMode('ALL')}
+                  className={`px-2.5 py-1 rounded-lg font-semibold transition-all cursor-pointer whitespace-nowrap ${
+                    dateFilterMode === 'ALL'
+                      ? 'bg-white text-slate-900 shadow-2xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  Semua Waktu
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDateFilterMode('DATE')}
+                  className={`px-2.5 py-1 rounded-lg font-semibold transition-all cursor-pointer whitespace-nowrap ${
+                    dateFilterMode === 'DATE'
+                      ? 'bg-white text-slate-900 shadow-2xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  Per Tanggal
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDateFilterMode('MONTH')}
+                  className={`px-2.5 py-1 rounded-lg font-semibold transition-all cursor-pointer whitespace-nowrap ${
+                    dateFilterMode === 'MONTH'
+                      ? 'bg-white text-slate-900 shadow-2xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  Per Bulan &amp; Tahun
+                </button>
+              </div>
+
+              {dateFilterMode === 'DATE' && (
+                <input
+                  type="date"
+                  value={filterDate}
+                  onChange={(e) => setFilterDate(e.target.value)}
+                  className="px-2.5 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-hidden font-medium text-slate-700"
+                />
+              )}
+
+              {dateFilterMode === 'MONTH' && (
+                <div className="flex items-center gap-1.5">
+                  <select
+                    value={filterMonth}
+                    onChange={(e) => setFilterMonth(Number(e.target.value))}
+                    className="px-2.5 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-xl font-medium text-slate-700 focus:outline-hidden"
+                  >
+                    {MONTH_NAMES.map((m, idx) => (
+                      <option key={m} value={idx + 1}>
+                        {m}
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    value={filterYear}
+                    onChange={(e) => setFilterYear(Number(e.target.value))}
+                    className="px-2.5 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-xl font-medium text-slate-700 focus:outline-hidden"
+                  >
+                    {AVAILABLE_YEARS.map((y) => (
+                      <option key={y} value={y}>
+                        {y}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
+              {/* Type Filter Segmented Control */}
+              <div className="inline-flex items-center rounded-xl bg-slate-100 p-1 text-xs">
                 <button
                   type="button"
                   onClick={() => setFilterType('ALL')}
-                  className={`px-2.5 py-1 rounded-lg font-medium transition-colors ${
+                  className={`px-2.5 py-1 rounded-lg font-semibold transition-all cursor-pointer whitespace-nowrap ${
                     filterType === 'ALL'
-                      ? 'bg-slate-800 text-white font-bold'
-                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                      ? 'bg-slate-900 text-white shadow-2xs'
+                      : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
                   Semua ({inTransactions.length})
@@ -880,10 +896,10 @@ export const StokMasukView: React.FC<StokMasukViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setFilterType('MASUK')}
-                  className={`px-2.5 py-1 rounded-lg font-medium transition-colors ${
+                  className={`px-2.5 py-1 rounded-lg font-semibold transition-all cursor-pointer whitespace-nowrap ${
                     filterType === 'MASUK'
-                      ? 'bg-emerald-600 text-white font-bold'
-                      : 'bg-slate-100 text-slate-600 hover:bg-emerald-50 hover:text-emerald-700'
+                      ? 'bg-emerald-600 text-white shadow-2xs'
+                      : 'text-slate-600 hover:text-emerald-700'
                   }`}
                 >
                   Reguler ({regularInCount})
@@ -891,206 +907,208 @@ export const StokMasukView: React.FC<StokMasukViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setFilterType('RETUR')}
-                  className={`px-2.5 py-1 rounded-lg font-medium transition-colors flex items-center gap-1 ${
+                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-semibold transition-all cursor-pointer whitespace-nowrap ${
                     filterType === 'RETUR'
-                      ? 'bg-blue-600 text-white font-bold'
-                      : 'bg-blue-50 text-blue-700 hover:bg-blue-100'
+                      ? 'bg-blue-600 text-white shadow-2xs'
+                      : 'text-blue-700 hover:bg-blue-50'
                   }`}
                 >
                   <RotateCcw className="w-3 h-3" />
-                  <span>Khusus Retur ({returCount})</span>
-                  {totalReturQty > 0 && (
-                    <span className="ml-1 text-[10px] px-1 rounded-sm bg-white/20">
-                      +{totalReturQty} pcs
-                    </span>
-                  )}
+                  <span>
+                    Retur ({returCount}
+                    {totalReturQty > 0 ? ` · +${totalReturQty}` : ''})
+                  </span>
                 </button>
               </div>
-
-              {/* Quick Export Current Filtered button */}
-              {stockInHistory.length > 0 && (
-                <button
-                  type="button"
-                  onClick={handleExportFiltered}
-                  className="text-[11px] font-semibold text-slate-600 hover:text-emerald-700 inline-flex items-center gap-1 hover:underline"
-                  title="Unduh data yang sedang tampil di tabel langsung ke Excel"
-                >
-                  <Download className="w-3 h-3 text-emerald-600" />
-                  <span>Unduh Tampilan Ini ({stockInHistory.length})</span>
-                </button>
-              )}
             </div>
 
-            {/* Selected Items Action Banner */}
-            {selectedTxIds.size > 0 && (
-              <div className="bg-indigo-50 border border-indigo-200 rounded-xl px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
-                <div className="flex items-center gap-2 text-indigo-900 font-medium">
-                  <CheckSquare className="w-4 h-4 text-indigo-600" />
-                  <span>
-                    <strong>{selectedTxIds.size} transaksi</strong> dipilih dari tabel
-                  </span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={handleExportSelected}
-                    className="px-2.5 py-1 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-bold text-xs flex items-center gap-1 transition-colors cursor-pointer"
-                  >
-                    <Download className="w-3 h-3" />
-                    <span>Download Excel ({selectedTxIds.size} Terpilih)</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setSelectedTxIds(new Set())}
-                    className="px-2 py-1 text-slate-500 hover:text-slate-700 text-xs hover:underline cursor-pointer"
-                  >
-                    Batal Pilih
-                  </button>
-                </div>
-              </div>
-            )}
+            {/* Search Input */}
+            <div className="relative w-full xl:w-64 shrink-0">
+              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                placeholder="Cari barang / ref / consignment..."
+                value={searchHistory}
+                onChange={(e) => setSearchHistory(e.target.value)}
+                className="w-full pl-8 pr-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-hidden focus:border-blue-400"
+              />
+            </div>
           </div>
 
-          <div className="flex-1 overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold uppercase tracking-wider">
+          {/* Selected Items Action Banner */}
+          {selectedTxIds.size > 0 && (
+            <div className="bg-indigo-50 border border-indigo-200 rounded-xl px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div className="flex items-center gap-2 text-indigo-900 font-medium">
+                <CheckSquare className="w-4 h-4 text-indigo-600" />
+                <span>
+                  <strong>{selectedTxIds.size} transaksi</strong> dipilih dari tabel
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleExportSelected}
+                  className="px-3 py-1 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-bold text-xs flex items-center gap-1 transition-colors cursor-pointer"
+                >
+                  <Download className="w-3 h-3" />
+                  <span>Download Excel ({selectedTxIds.size} Terpilih)</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSelectedTxIds(new Set())}
+                  className="px-2 py-1 text-slate-500 hover:text-slate-700 text-xs hover:underline cursor-pointer"
+                >
+                  Batal Pilih
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Full-Width Responsive Data Table */}
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs">
+            <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold uppercase tracking-wider text-[11px]">
+              <tr>
+                <th className="py-3 px-3 w-10 text-center">
+                  <button
+                    type="button"
+                    onClick={handleToggleSelectAll}
+                    className="text-slate-400 hover:text-slate-700 transition-colors inline-flex items-center justify-center cursor-pointer"
+                    title={isAllFilteredSelected ? 'Batalkan pilih semua' : 'Pilih semua di tampilan ini'}
+                  >
+                    {isAllFilteredSelected ? (
+                      <CheckSquare className="w-4 h-4 text-indigo-600" />
+                    ) : selectedTxIds.size > 0 ? (
+                      <MinusSquare className="w-4 h-4 text-indigo-600" />
+                    ) : (
+                      <Square className="w-4 h-4 text-slate-300" />
+                    )}
+                  </button>
+                </th>
+                <th className="py-3 px-3 whitespace-nowrap">Tanggal</th>
+                <th className="py-3 px-3 whitespace-nowrap">Tipe</th>
+                <th className="py-3 px-3 whitespace-nowrap">No. Consignment</th>
+                <th className="py-3 px-4 min-w-[240px]">Nama Barang</th>
+                <th className="py-3 px-3 text-right whitespace-nowrap">Qty Masuk</th>
+                <th className="py-3 px-3 text-right whitespace-nowrap">Saldo Sesudah</th>
+                <th className="py-3 px-4 min-w-[170px]">No Ref / Catatan</th>
+                <th className="py-3 px-3 text-center whitespace-nowrap">Aksi</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 text-slate-700">
+              {stockInHistory.length === 0 ? (
                 <tr>
-                  <th className="py-2.5 px-3 w-8 text-center">
-                    <button
-                      type="button"
-                      onClick={handleToggleSelectAll}
-                      className="text-slate-400 hover:text-slate-700 transition-colors inline-flex items-center justify-center"
-                      title={isAllFilteredSelected ? 'Batalkan pilih semua' : 'Pilih semua di tampilan ini'}
-                    >
-                      {isAllFilteredSelected ? (
-                        <CheckSquare className="w-4 h-4 text-indigo-600" />
-                      ) : selectedTxIds.size > 0 ? (
-                        <MinusSquare className="w-4 h-4 text-indigo-600" />
-                      ) : (
-                        <Square className="w-4 h-4 text-slate-300" />
-                      )}
-                    </button>
-                  </th>
-                  <th className="py-2.5 px-3">Tanggal</th>
-                  <th className="py-2.5 px-3">Tipe</th>
-                  <th className="py-2.5 px-3">No. Consignment</th>
-                  <th className="py-2.5 px-3">Nama Barang</th>
-                  <th className="py-2.5 px-3 text-right">Qty Masuk</th>
-                  <th className="py-2.5 px-3 text-right">Saldo Sesudah</th>
-                  <th className="py-2.5 px-3">No Ref / Catatan</th>
-                  <th className="py-2.5 px-3 text-center">Aksi</th>
+                  <td colSpan={9} className="py-12 text-center text-slate-400">
+                    Belum ada transaksi stok masuk yang cocok dengan filter.
+                  </td>
                 </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 text-slate-700">
-                {stockInHistory.length === 0 ? (
-                  <tr>
-                    <td colSpan={9} className="py-12 text-center text-slate-400">
-                      Belum ada transaksi stok masuk yang cocok dengan filter.
-                    </td>
-                  </tr>
-                ) : (
-                  historyPagination.paginatedItems.map((tx) => {
-                    const isSelected = selectedTxIds.has(tx.id);
-                    return (
-                      <tr
-                        key={tx.id}
-                        className={`hover:bg-slate-50/80 transition-colors ${
-                          isSelected ? 'bg-indigo-50/40' : ''
-                        }`}
-                      >
-                        <td className="py-2.5 px-3 text-center">
+              ) : (
+                historyPagination.paginatedItems.map((tx) => {
+                  const isSelected = selectedTxIds.has(tx.id);
+                  return (
+                    <tr
+                      key={tx.id}
+                      className={`hover:bg-slate-50/80 transition-colors ${
+                        isSelected ? 'bg-indigo-50/40' : ''
+                      }`}
+                    >
+                      <td className="py-2.5 px-3 text-center">
+                        <button
+                          type="button"
+                          onClick={() => handleToggleSelectTx(tx.id)}
+                          className="text-slate-400 hover:text-slate-700 transition-colors inline-flex items-center justify-center cursor-pointer"
+                        >
+                          {isSelected ? (
+                            <CheckSquare className="w-4 h-4 text-indigo-600" />
+                          ) : (
+                            <Square className="w-4 h-4 text-slate-300 hover:text-slate-400" />
+                          )}
+                        </button>
+                      </td>
+                      <td className="py-2.5 px-3 whitespace-nowrap text-slate-600 font-mono tabular-nums text-[11px]">
+                        {formatWIBDateDisplay(tx.date)}
+                      </td>
+                      <td className="py-2.5 px-3 whitespace-nowrap">
+                        <span
+                          className={`inline-block px-2 py-0.5 rounded-md text-[10px] font-bold ${
+                            tx.type === 'RETUR'
+                              ? 'bg-blue-100 text-blue-800'
+                              : 'bg-emerald-100 text-emerald-800'
+                          }`}
+                        >
+                          {tx.type === 'RETUR' ? 'RETUR' : 'MASUK'}
+                        </span>
+                      </td>
+                      <td className="py-2.5 px-3 whitespace-nowrap">
+                        {tx.consignmentNo ? (
+                          <span className="inline-flex items-center gap-1 font-mono text-[11px] font-semibold text-indigo-700">
+                            <FileText className="w-3 h-3 text-indigo-500 shrink-0" />
+                            <span>{tx.consignmentNo}</span>
+                          </span>
+                        ) : (
+                          <span className="text-slate-300 text-[11px]">-</span>
+                        )}
+                      </td>
+                      <td className="py-2.5 px-4 font-semibold text-slate-900 leading-snug">
+                        {tx.productName}
+                      </td>
+                      <td className="py-2.5 px-3 text-right font-mono tabular-nums font-bold text-emerald-600 whitespace-nowrap">
+                        +{tx.qty.toLocaleString()}
+                      </td>
+                      <td className="py-2.5 px-3 text-right font-mono tabular-nums font-medium text-slate-800 whitespace-nowrap">
+                        {tx.balanceAfter.toLocaleString()}
+                      </td>
+                      <td className="py-2.5 px-4 text-slate-500 max-w-[220px]">
+                        {tx.referenceNo && (
+                          <span className="font-mono font-semibold text-slate-700 block text-[11px] truncate">
+                            {tx.referenceNo}
+                          </span>
+                        )}
+                        <span className="text-[11px] text-slate-500 block truncate">
+                          {tx.notes || '-'}
+                        </span>
+                      </td>
+                      <td className="py-2.5 px-3 text-center whitespace-nowrap">
+                        <div className="inline-flex items-center justify-center gap-1">
                           <button
                             type="button"
-                            onClick={() => handleToggleSelectTx(tx.id)}
-                            className="text-slate-400 hover:text-slate-700 transition-colors inline-flex items-center justify-center cursor-pointer"
+                            onClick={() => handleOpenEditModal(tx)}
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-blue-600 hover:text-blue-700 hover:bg-blue-50 text-[11px] font-semibold transition-colors cursor-pointer"
+                            title="Edit Transaksi Ini"
                           >
-                            {isSelected ? (
-                              <CheckSquare className="w-4 h-4 text-indigo-600" />
-                            ) : (
-                              <Square className="w-4 h-4 text-slate-300 hover:text-slate-400" />
-                            )}
+                            <Edit3 className="w-3.5 h-3.5" />
+                            <span>Edit</span>
                           </button>
-                        </td>
-                        <td className="py-2.5 px-3 whitespace-nowrap text-slate-600 font-mono text-[11px]">
-                          {formatWIBDateDisplay(tx.date)}
-                        </td>
-                        <td className="py-2.5 px-3 whitespace-nowrap">
-                          <span
-                            className={`px-2 py-0.5 rounded-md text-[10px] font-bold ${
-                              tx.type === 'RETUR'
-                                ? 'bg-blue-100 text-blue-800'
-                                : 'bg-emerald-100 text-emerald-800'
-                            }`}
+                          <button
+                            type="button"
+                            onClick={() => setTxToDelete(tx)}
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-rose-600 hover:text-rose-700 hover:bg-rose-50 text-[11px] font-semibold transition-colors cursor-pointer"
+                            title="Hapus Transaksi & Tarik dari Stok"
                           >
-                            {tx.type === 'RETUR' ? 'RETUR' : 'MASUK'}
-                          </span>
-                        </td>
-                        <td className="py-2.5 px-3 whitespace-nowrap">
-                          {tx.consignmentNo ? (
-                            <span className="inline-flex items-center gap-1 font-mono text-[11px] font-bold text-indigo-700 bg-indigo-50 border border-indigo-200/80 px-2 py-0.5 rounded-md">
-                              <FileText className="w-3 h-3 text-indigo-500 shrink-0" />
-                              <span>{tx.consignmentNo}</span>
-                            </span>
-                          ) : (
-                            <span className="text-slate-300 text-[11px]">-</span>
-                          )}
-                        </td>
-                        <td className="py-2.5 px-3 font-medium text-slate-900">{tx.productName}</td>
-                        <td className="py-2.5 px-3 text-right font-bold text-emerald-600">
-                          +{tx.qty.toLocaleString()}
-                        </td>
-                        <td className="py-2.5 px-3 text-right font-mono text-slate-800">
-                          {tx.balanceAfter.toLocaleString()}
-                        </td>
-                        <td className="py-2.5 px-3 text-slate-500 max-w-[160px] truncate">
-                          {tx.referenceNo && (
-                            <span className="font-semibold text-slate-700 block text-[11px]">
-                              {tx.referenceNo}
-                            </span>
-                          )}
-                          <span className="text-[10px]">{tx.notes || '-'}</span>
-                        </td>
-                        <td className="py-2.5 px-3 text-center whitespace-nowrap">
-                          <div className="flex items-center justify-center gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() => handleOpenEditModal(tx)}
-                              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-blue-600 hover:text-blue-700 hover:bg-blue-50 text-[11px] font-semibold transition-colors"
-                              title="Edit Transaksi Ini"
-                            >
-                              <Edit3 className="w-3.5 h-3.5" />
-                              <span>Edit</span>
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setTxToDelete(tx)}
-                              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-rose-600 hover:text-rose-700 hover:bg-rose-50 text-[11px] font-semibold transition-colors"
-                              title="Hapus Transaksi & Tarik dari Stok"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                              <span>Hapus</span>
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })
-                )}
-              </tbody>
-            </table>
-          </div>
-          <TablePagination
-            currentPage={historyPagination.currentPage}
-            totalPages={historyPagination.totalPages}
-            totalItems={historyPagination.totalItems}
-            pageSize={historyPagination.pageSize}
-            startIndex={historyPagination.startIndex}
-            endIndex={historyPagination.endIndex}
-            onPageChange={historyPagination.setCurrentPage}
-            onPageSizeChange={historyPagination.setPageSize}
-            itemLabel="transaksi"
-          />
+                            <Trash2 className="w-3.5 h-3.5" />
+                            <span>Hapus</span>
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
         </div>
+        <TablePagination
+          currentPage={historyPagination.currentPage}
+          totalPages={historyPagination.totalPages}
+          totalItems={historyPagination.totalItems}
+          pageSize={historyPagination.pageSize}
+          startIndex={historyPagination.startIndex}
+          endIndex={historyPagination.endIndex}
+          onPageChange={historyPagination.setCurrentPage}
+          onPageSizeChange={historyPagination.setPageSize}
+          itemLabel="transaksi"
+        />
       </div>
 
       {/* Delete Confirmation Modal */}
