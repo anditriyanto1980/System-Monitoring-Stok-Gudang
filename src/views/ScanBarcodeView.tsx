@@ -204,11 +204,11 @@ export const ScanBarcodeView: React.FC<ScanBarcodeViewProps> = ({
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       {/* Top POS Bar */}
-      <div className="bg-white p-5 rounded-2xl border border-slate-200 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      <div className="bg-white px-5 py-4 rounded-2xl border border-slate-200 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div>
-          <h2 className="text-xl font-bold text-slate-900">Scan Barcode Kasir &amp; Gudang</h2>
+          <h2 className="text-lg font-bold text-slate-900 tracking-tight">Scan Barcode Kasir &amp; Gudang</h2>
           <p className="text-xs text-slate-500 mt-0.5">
             Scan barang keluar atau masuk dengan scanner USB/Bluetooth, kamera HP wireless (QR), kamera perangkat, atau input manual.
           </p>
@@ -776,13 +776,13 @@ export const ScanBarcodeView: React.FC<ScanBarcodeViewProps> = ({
             <>
               <div className="overflow-x-auto flex-1 min-h-[260px]">
                 <table className="w-full text-left text-xs">
-                  <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold">
+                  <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold uppercase tracking-wider text-[11px]">
                     <tr>
-                      <th className="py-2.5 px-3 w-10">#</th>
-                      <th className="py-2.5 px-3">Barang</th>
-                      <th className="py-2.5 px-3 text-center w-36">Qty</th>
-                      <th className="py-2.5 px-3 text-right">Dampak Stok</th>
-                      <th className="py-2.5 px-3 text-center w-12">Hapus</th>
+                      <th className="py-3 px-3 w-10 whitespace-nowrap">#</th>
+                      <th className="py-3 px-3 min-w-[180px]">Barang</th>
+                      <th className="py-3 px-3 text-center w-36 whitespace-nowrap">Qty</th>
+                      <th className="py-3 px-3 text-right whitespace-nowrap">Dampak Stok</th>
+                      <th className="py-3 px-3 text-center w-12 whitespace-nowrap">Hapus</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 text-slate-700">
@@ -958,32 +958,32 @@ export const ScanBarcodeView: React.FC<ScanBarcodeViewProps> = ({
 
       {/* Recent Barcode Scan Transactions Log */}
       <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
-        <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-2">
+        <div className="p-4 sm:p-5 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <History className="w-4 h-4 text-blue-600" />
+            <History className="w-4 h-4 text-blue-600 shrink-0" />
             <div>
               <h3 className="text-sm font-bold text-slate-900">Riwayat Transaksi Scan Barcode</h3>
-              <p className="text-[11px] text-slate-500">
-                Semua transaksi barang masuk &amp; keluar dari menu Scan Barcode tercatat otomatis di Laporan Stok dan Kartu Stok
+              <p className="text-xs text-slate-500 mt-0.5">
+                Semua transaksi barang masuk &amp; keluar dari menu Scan Barcode tercatat otomatis di Laporan Stok dan Kartu Stok.
               </p>
             </div>
           </div>
-          <span className="text-xs font-mono tabular-nums text-slate-500">
+          <span className="text-xs font-mono tabular-nums text-slate-500 shrink-0">
             {recentScanTransactions.length} transaksi
           </span>
         </div>
 
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold">
+            <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold uppercase tracking-wider text-[11px]">
               <tr>
-                <th className="py-2.5 px-4">Tanggal &amp; Jam</th>
-                <th className="py-2.5 px-3">Kategori</th>
-                <th className="py-2.5 px-3">No. Referensi</th>
-                <th className="py-2.5 px-4">Nama Barang</th>
-                <th className="py-2.5 px-3 text-right">Perubahan</th>
-                <th className="py-2.5 px-3 text-right">Saldo Akhir</th>
-                <th className="py-2.5 px-4">Catatan</th>
+                <th className="py-3 px-4 whitespace-nowrap">Tanggal &amp; Jam</th>
+                <th className="py-3 px-3 whitespace-nowrap">Kategori</th>
+                <th className="py-3 px-3 whitespace-nowrap">No. Referensi</th>
+                <th className="py-3 px-4 min-w-[200px]">Nama Barang</th>
+                <th className="py-3 px-3 text-right whitespace-nowrap">Perubahan</th>
+                <th className="py-3 px-3 text-right whitespace-nowrap">Saldo Akhir</th>
+                <th className="py-3 px-4 min-w-[160px]">Catatan</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-slate-700">
@@ -996,10 +996,10 @@ export const ScanBarcodeView: React.FC<ScanBarcodeViewProps> = ({
               ) : (
                 historyPagination.paginatedItems.map((tx) => (
                   <tr key={tx.id} className="hover:bg-slate-50/70 transition-colors">
-                    <td className="py-2.5 px-4 whitespace-nowrap font-mono tabular-nums text-[11px] text-slate-600">
+                    <td className="py-3 px-4 whitespace-nowrap font-mono tabular-nums text-[11px] text-slate-600">
                       {formatWIBDateDisplay(tx.date)} · {formatWIBTimeDisplay(tx.createdAt)}
                     </td>
-                    <td className="py-2.5 px-3 whitespace-nowrap font-semibold">
+                    <td className="py-3 px-3 whitespace-nowrap font-semibold">
                       <span
                         className={
                           tx.direction === 'IN' ? 'text-emerald-700' : 'text-rose-700'
@@ -1008,23 +1008,23 @@ export const ScanBarcodeView: React.FC<ScanBarcodeViewProps> = ({
                         {formatTxTypeLabel(tx.type)}
                       </span>
                     </td>
-                    <td className="py-2.5 px-3 font-mono text-[11px] text-slate-600">
+                    <td className="py-3 px-3 font-mono text-[11px] text-slate-600 whitespace-nowrap">
                       {tx.referenceNo || '-'}
                     </td>
-                    <td className="py-2.5 px-4 font-semibold text-slate-900">
+                    <td className="py-3 px-4 font-semibold text-slate-900">
                       {tx.productName}
                     </td>
                     <td
-                      className={`py-2.5 px-3 text-right font-mono tabular-nums font-bold ${
+                      className={`py-3 px-3 text-right font-mono tabular-nums font-bold whitespace-nowrap ${
                         tx.direction === 'IN' ? 'text-emerald-600' : 'text-rose-600'
                       }`}
                     >
                       {tx.direction === 'IN' ? `+${tx.qty.toLocaleString()}` : `-${tx.qty.toLocaleString()}`}
                     </td>
-                    <td className="py-2.5 px-3 text-right font-mono tabular-nums font-bold text-slate-900">
+                    <td className="py-3 px-3 text-right font-mono tabular-nums font-bold text-slate-900 whitespace-nowrap">
                       {tx.balanceAfter.toLocaleString()}
                     </td>
-                    <td className="py-2.5 px-4 text-[11px] text-slate-500 max-w-xs truncate">
+                    <td className="py-3 px-4 text-[11px] text-slate-500 max-w-xs truncate">
                       {tx.notes || '-'}
                     </td>
                   </tr>

@@ -120,6 +120,7 @@ export const StokMasukView: React.FC<StokMasukViewProps> = ({
   React.useEffect(() => {
     if (initialProductId) {
       setItems([{ productId: initialProductId, qty: 10 }]);
+      setShowEntryModal(true);
       showToast('info', 'Barang Dipilih', 'Barang telah dipilih otomatis untuk pencatatan stok masuk');
     }
   }, [initialProductId]);
@@ -127,7 +128,7 @@ export const StokMasukView: React.FC<StokMasukViewProps> = ({
   // Filter history
   const [searchHistory, setSearchHistory] = useState<string>('');
   const [filterType, setFilterType] = useState<'ALL' | 'MASUK' | 'RETUR'>('ALL');
-  const [isFormExpanded, setIsFormExpanded] = useState<boolean>(true);
+  const [showEntryModal, setShowEntryModal] = useState<boolean>(false);
 
   const activeProducts = useMemo(() => products.filter((p) => p.isActive), [products]);
 
@@ -247,11 +248,12 @@ export const StokMasukView: React.FC<StokMasukViewProps> = ({
         `Berhasil mencatat penambahan ${totalQty} unit untuk ${validItems.length} jenis barang.`
       );
 
-      // Reset form
+      // Reset form and close modal
       setItems([{ productId: '', qty: 1 }]);
       setReferenceNo('');
       setConsignmentNo('');
       setNotes('');
+      setShowEntryModal(false);
       await onRefreshData();
     } catch (err: any) {
       showToast('error', 'Gagal Mencatat Stok Masuk', err?.message || 'Terjadi kesalahan sistem.');
@@ -515,252 +517,14 @@ export const StokMasukView: React.FC<StokMasukViewProps> = ({
 
           <button
             type="button"
-            onClick={() => setIsFormExpanded((prev) => !prev)}
-            className={`px-3.5 py-2 rounded-xl text-xs font-semibold border transition-colors cursor-pointer whitespace-nowrap flex items-center gap-1.5 ${
-              isFormExpanded
-                ? 'bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-200'
-                : 'bg-emerald-600 hover:bg-emerald-700 text-white border-emerald-600'
-            }`}
+            onClick={() => setShowEntryModal(true)}
+            className="px-4 py-2 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white transition-colors cursor-pointer whitespace-nowrap flex items-center gap-1.5"
           >
-            <Plus className={`w-3.5 h-3.5 transition-transform ${isFormExpanded ? 'rotate-45' : ''}`} />
-            <span>{isFormExpanded ? 'Tutup Form Input' : 'Catat Stok Masuk'}</span>
+            <Plus className="w-4 h-4" />
+            <span>Catat Stok Masuk</span>
           </button>
         </div>
       </div>
-
-      {/* Collapsible Full-Width Compact Entry Form */}
-      {isFormExpanded && (
-        <div
-          className={`bg-white p-5 rounded-2xl border transition-colors ${
-            type === 'RETUR' ? 'border-blue-300' : 'border-slate-200'
-          }`}
-        >
-          {/* Form Header + Type Switcher */}
-          <div className="pb-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex items-center gap-2">
-              {type === 'RETUR' ? (
-                <RotateCcw className="w-4 h-4 text-blue-600 shrink-0" />
-              ) : (
-                <ArrowDownLeft className="w-4 h-4 text-emerald-600 shrink-0" />
-              )}
-              <h3 className="text-sm font-bold text-slate-900">
-                {type === 'RETUR'
-                  ? 'Form Retur Konsumen (Barang Diterima Kembali)'
-                  : 'Form Penerimaan Stok Reguler (Vendor)'}
-              </h3>
-            </div>
-
-            <div className="inline-flex items-center gap-1 p-1 bg-slate-100 rounded-xl border border-slate-200 text-xs self-start sm:self-auto">
-              <button
-                type="button"
-                onClick={() => setType('MASUK')}
-                className={`px-3 py-1.5 rounded-lg font-semibold transition-all cursor-pointer whitespace-nowrap ${
-                  type === 'MASUK'
-                    ? 'bg-emerald-600 text-white shadow-2xs'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                Penerimaan Reguler
-              </button>
-              <button
-                type="button"
-                onClick={() => setType('RETUR')}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-semibold transition-all cursor-pointer whitespace-nowrap ${
-                  type === 'RETUR'
-                    ? 'bg-blue-600 text-white shadow-2xs'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-                <span>Retur Konsumen</span>
-              </button>
-            </div>
-          </div>
-
-          {type === 'RETUR' && (
-            <p className="mt-3 text-xs text-blue-800 bg-blue-50/70 px-3.5 py-2 rounded-xl border border-blue-200/80">
-              Barang retur yang disimpan akan menambah stok gudang dan tercatat berlabel <strong>RETUR</strong> untuk audit pengembalian barang.
-            </p>
-          )}
-
-          <form onSubmit={handleSubmit} className="mt-4 space-y-4 text-xs">
-            {/* Row 1: 3-Column Metadata */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <div>
-                <label className="block font-semibold text-slate-700 mb-1.5">
-                  {type === 'RETUR' ? 'Tanggal Barang Diterima Kembali' : 'Tanggal Diterima di Gudang'}{' '}
-                  <span className="text-rose-500">*</span>
-                </label>
-                <input
-                  type="date"
-                  required
-                  value={date}
-                  onChange={(e) => setDate(e.target.value)}
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:outline-hidden focus:border-blue-500 text-slate-800 font-mono"
-                />
-              </div>
-
-              <div>
-                <label className="block font-semibold text-slate-700 mb-1.5">
-                  Nomor Consignment (Konsinyasi)
-                </label>
-                <input
-                  type="text"
-                  placeholder="Contoh: CSG-2026-001 / NO-KONSINYASI-99"
-                  value={consignmentNo}
-                  onChange={(e) => setConsignmentNo(e.target.value)}
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:outline-hidden focus:border-indigo-500 text-slate-800 font-mono"
-                />
-              </div>
-
-              <div>
-                <label className="block font-semibold text-slate-700 mb-1.5">
-                  {type === 'RETUR'
-                    ? 'No. Resi Retur / Order ID'
-                    : 'No. Dokumen / PO / Surat Jalan (Opsional)'}
-                </label>
-                <input
-                  type="text"
-                  placeholder={
-                    type === 'RETUR'
-                      ? 'Contoh: SPXID-0982312 / ORD-9912'
-                      : 'Contoh: PO-2026-001 / SJ-0091'
-                  }
-                  value={referenceNo}
-                  onChange={(e) => setReferenceNo(e.target.value)}
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:outline-hidden focus:border-blue-500 text-slate-800"
-                />
-              </div>
-            </div>
-
-            {/* Row 2: Items List (7 cols) + Notes & Submit (5 cols) */}
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start pt-1">
-              <div className="lg:col-span-7 space-y-2">
-                <div className="flex items-center justify-between">
-                  <label className="font-semibold text-slate-700">Daftar Barang Masuk</label>
-                  <button
-                    type="button"
-                    onClick={handleAddItem}
-                    className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 hover:text-blue-700 cursor-pointer"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                    <span>Tambah Baris</span>
-                  </button>
-                </div>
-
-                <div className="space-y-2">
-                  {items.map((it, idx) => {
-                    const selectedProd = products.find((p) => p.id === it.productId);
-                    return (
-                      <div
-                        key={idx}
-                        className="flex items-start gap-2.5 p-2.5 bg-slate-50 rounded-xl border border-slate-200 relative"
-                        style={{ zIndex: (items.length - idx) * 5 + 10 }}
-                      >
-                        <div className="flex-1 min-w-0">
-                          <ProductCombobox
-                            required
-                            products={activeProducts}
-                            value={it.productId}
-                            onChange={(val) => handleItemChange(idx, 'productId', val)}
-                            placeholder="Ketik nama barang / SKU..."
-                            stockPrefix="Stok"
-                          />
-                          {selectedProd && (
-                            <p className="text-[11px] text-slate-500 mt-1 pl-1 tabular-nums">
-                              Stok saat ini: <strong className="text-slate-700">{selectedProd.currentStock.toLocaleString()}</strong> &rarr; Setelah masuk:{' '}
-                              <span className="font-bold text-emerald-600 font-mono">
-                                {(selectedProd.currentStock + (Number(it.qty) || 0)).toLocaleString()} unit
-                              </span>
-                            </p>
-                          )}
-                        </div>
-
-                        <div className="w-28 shrink-0">
-                          <div className="flex items-center bg-white border border-slate-300 rounded-xl overflow-hidden focus-within:border-blue-500">
-                            <span className="pl-2.5 text-[11px] text-slate-400 font-medium select-none">
-                              Qty
-                            </span>
-                            <input
-                              type="number"
-                              min="1"
-                              required
-                              value={it.qty}
-                              onChange={(e) =>
-                                handleItemChange(idx, 'qty', Math.max(1, Number(e.target.value)))
-                              }
-                              className="w-full px-2 py-2 text-xs font-bold font-mono tabular-nums text-right focus:outline-hidden text-slate-800"
-                            />
-                          </div>
-                        </div>
-
-                        {items.length > 1 && (
-                          <button
-                            type="button"
-                            onClick={() => handleRemoveItem(idx)}
-                            className="p-2 text-slate-400 hover:text-rose-600 rounded-lg hover:bg-rose-50 transition-colors cursor-pointer"
-                            title="Hapus baris ini"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <div className="lg:col-span-5 space-y-3">
-                <div>
-                  <label className="block font-semibold text-slate-700 mb-1.5">
-                    {type === 'RETUR'
-                      ? 'Alasan Retur / Kondisi Fisik Barang'
-                      : 'Catatan / Keterangan (Opsional)'}
-                  </label>
-                  <textarea
-                    rows={2}
-                    placeholder={
-                      type === 'RETUR'
-                        ? 'Contoh: Konsumen salah pilih warna, segel baik & siap jual kembali...'
-                        : 'Keterangan tambahan penerimaan barang...'
-                    }
-                    value={notes}
-                    onChange={(e) => setNotes(e.target.value)}
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:outline-hidden focus:border-blue-500 text-slate-800"
-                  />
-                </div>
-
-                <button
-                  type="submit"
-                  disabled={isSubmitting}
-                  className={`w-full py-2.5 px-4 rounded-xl font-bold transition-all disabled:opacity-50 text-xs text-white flex items-center justify-center gap-2 cursor-pointer ${
-                    type === 'RETUR'
-                      ? 'bg-blue-600 hover:bg-blue-700 active:scale-[0.99]'
-                      : 'bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99]'
-                  }`}
-                >
-                  {isSubmitting ? (
-                    <>
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                      <span>Menyimpan...</span>
-                    </>
-                  ) : type === 'RETUR' ? (
-                    <>
-                      <RotateCcw className="w-4 h-4" />
-                      <span>Simpan Retur &amp; Tambah ke Stok</span>
-                    </>
-                  ) : (
-                    <>
-                      <CheckCircle2 className="w-4 h-4" />
-                      <span>Simpan Transaksi Stok Masuk</span>
-                    </>
-                  )}
-                </button>
-              </div>
-            </div>
-          </form>
-        </div>
-      )}
 
       {/* Full-Width History & Consignment Table */}
       <div className="bg-white rounded-2xl border border-slate-200 flex flex-col overflow-hidden">
@@ -1762,6 +1526,279 @@ export const StokMasukView: React.FC<StokMasukViewProps> = ({
                 </button>
               </div>
             </div>
+          </div>
+        </div>
+      )}
+      {/* Pop-Up Modal: Catat Stok Masuk / Retur */}
+      {showEntryModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs animate-in fade-in duration-150">
+          <div
+            className="w-full max-w-3xl bg-white rounded-2xl shadow-2xl border border-slate-200 max-h-[90vh] flex flex-col overflow-hidden animate-in zoom-in-95 duration-200"
+            role="dialog"
+            aria-modal="true"
+          >
+            {/* Modal Header + Type Switcher */}
+            <div className="px-6 py-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shrink-0 bg-slate-50/70">
+              <div className="flex items-center gap-3">
+                <div
+                  className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
+                    type === 'RETUR'
+                      ? 'bg-blue-100 text-blue-600'
+                      : 'bg-emerald-100 text-emerald-600'
+                  }`}
+                >
+                  {type === 'RETUR' ? (
+                    <RotateCcw className="w-4 h-4" />
+                  ) : (
+                    <ArrowDownLeft className="w-4 h-4" />
+                  )}
+                </div>
+                <div>
+                  <h3 className="text-sm font-bold text-slate-900">
+                    {type === 'RETUR'
+                      ? 'Catat Retur Konsumen'
+                      : 'Catat Stok Masuk Reguler'}
+                  </h3>
+                  <p className="text-[11px] text-slate-500">
+                    {type === 'RETUR'
+                      ? 'Barang dikembalikan pembeli dan siap menambah saldo gudang'
+                      : 'Penerimaan barang dari vendor, supplier, atau konsinyasi'}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2 self-end sm:self-auto">
+                <div className="inline-flex items-center gap-1 p-1 bg-slate-200/70 rounded-xl text-xs">
+                  <button
+                    type="button"
+                    onClick={() => setType('MASUK')}
+                    className={`px-3 py-1.5 rounded-lg font-semibold transition-all cursor-pointer whitespace-nowrap ${
+                      type === 'MASUK'
+                        ? 'bg-emerald-600 text-white shadow-2xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    Reguler
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setType('RETUR')}
+                    className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg font-semibold transition-all cursor-pointer whitespace-nowrap ${
+                      type === 'RETUR'
+                        ? 'bg-blue-600 text-white shadow-2xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    <RotateCcw className="w-3 h-3" />
+                    <span>Retur</span>
+                  </button>
+                </div>
+
+                <button
+                  type="button"
+                  disabled={isSubmitting}
+                  onClick={() => setShowEntryModal(false)}
+                  className="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-200/60 transition-colors cursor-pointer"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+            </div>
+
+            <form onSubmit={handleSubmit} className="flex-1 flex flex-col overflow-hidden text-xs">
+              <div className="p-5 sm:p-6 overflow-y-auto space-y-4 flex-1 pb-24">
+                {type === 'RETUR' && (
+                  <p className="text-xs text-blue-800 bg-blue-50/80 px-3.5 py-2.5 rounded-xl border border-blue-200">
+                    Barang retur yang disimpan akan menambah stok gudang dan tercatat berlabel <strong>RETUR</strong> untuk audit pengembalian barang.
+                  </p>
+                )}
+
+                {/* 3-Column Metadata */}
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <div>
+                    <label className="block font-semibold text-slate-700 mb-1.5">
+                      {type === 'RETUR' ? 'Tanggal Barang Diterima Kembali' : 'Tanggal Diterima di Gudang'}{' '}
+                      <span className="text-rose-500">*</span>
+                    </label>
+                    <input
+                      type="date"
+                      required
+                      value={date}
+                      onChange={(e) => setDate(e.target.value)}
+                      className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:outline-hidden focus:border-blue-500 text-slate-800 font-mono"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block font-semibold text-slate-700 mb-1.5">
+                      Nomor Consignment (Konsinyasi)
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="Contoh: CSG-2026-001"
+                      value={consignmentNo}
+                      onChange={(e) => setConsignmentNo(e.target.value)}
+                      className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:outline-hidden focus:border-indigo-500 text-slate-800 font-mono"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block font-semibold text-slate-700 mb-1.5">
+                      {type === 'RETUR'
+                        ? 'No. Resi Retur / Order ID'
+                        : 'No. Dokumen / PO / Surat Jalan'}
+                    </label>
+                    <input
+                      type="text"
+                      placeholder={
+                        type === 'RETUR'
+                          ? 'Contoh: SPXID-0982312'
+                          : 'Contoh: PO-2026-001 / SJ-0091'
+                      }
+                      value={referenceNo}
+                      onChange={(e) => setReferenceNo(e.target.value)}
+                      className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:outline-hidden focus:border-blue-500 text-slate-800"
+                    />
+                  </div>
+                </div>
+
+                {/* Daftar Barang Masuk */}
+                <div className="space-y-2 pt-1">
+                  <div className="flex items-center justify-between">
+                    <label className="font-semibold text-slate-700">
+                      Daftar Barang Masuk <span className="text-rose-500">*</span>
+                    </label>
+                    <button
+                      type="button"
+                      onClick={handleAddItem}
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 hover:text-blue-700 cursor-pointer"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>Tambah Baris</span>
+                    </button>
+                  </div>
+
+                  <div className="space-y-2">
+                    {items.map((it, idx) => {
+                      const selectedProd = products.find((p) => p.id === it.productId);
+                      return (
+                        <div
+                          key={idx}
+                          className="flex items-start gap-2.5 p-2.5 bg-slate-50 rounded-xl border border-slate-200 relative"
+                          style={{ zIndex: (items.length - idx) * 5 + 10 }}
+                        >
+                          <div className="flex-1 min-w-0">
+                            <ProductCombobox
+                              required
+                              products={activeProducts}
+                              value={it.productId}
+                              onChange={(val) => handleItemChange(idx, 'productId', val)}
+                              placeholder="Ketik nama barang / SKU..."
+                              stockPrefix="Stok"
+                            />
+                            {selectedProd && (
+                              <p className="text-[11px] text-slate-500 mt-1 pl-1 tabular-nums">
+                                Stok saat ini: <strong className="text-slate-700">{selectedProd.currentStock.toLocaleString()}</strong> &rarr; Setelah masuk:{' '}
+                                <span className="font-bold text-emerald-600 font-mono">
+                                  {(selectedProd.currentStock + (Number(it.qty) || 0)).toLocaleString()} unit
+                                </span>
+                              </p>
+                            )}
+                          </div>
+
+                          <div className="w-28 shrink-0">
+                            <div className="flex items-center bg-white border border-slate-300 rounded-xl overflow-hidden focus-within:border-blue-500">
+                              <span className="pl-2.5 text-[11px] text-slate-400 font-medium select-none">
+                                Qty
+                              </span>
+                              <input
+                                type="number"
+                                min="1"
+                                required
+                                value={it.qty}
+                                onChange={(e) =>
+                                  handleItemChange(idx, 'qty', Math.max(1, Number(e.target.value)))
+                                }
+                                className="w-full px-2 py-2 text-xs font-bold font-mono tabular-nums text-right focus:outline-hidden text-slate-800"
+                              />
+                            </div>
+                          </div>
+
+                          {items.length > 1 && (
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveItem(idx)}
+                              className="p-2 text-slate-400 hover:text-rose-600 rounded-lg hover:bg-rose-50 transition-colors cursor-pointer"
+                              title="Hapus baris ini"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Notes */}
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1.5">
+                    {type === 'RETUR'
+                      ? 'Alasan Retur / Kondisi Fisik Barang'
+                      : 'Catatan / Keterangan (Opsional)'}
+                  </label>
+                  <textarea
+                    rows={2}
+                    placeholder={
+                      type === 'RETUR'
+                        ? 'Contoh: Konsumen salah pilih warna, segel baik & siap jual kembali...'
+                        : 'Keterangan tambahan penerimaan barang...'
+                    }
+                    value={notes}
+                    onChange={(e) => setNotes(e.target.value)}
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:outline-hidden focus:border-blue-500 text-slate-800"
+                  />
+                </div>
+              </div>
+
+              {/* Modal Footer */}
+              <div className="px-6 py-4 border-t border-slate-100 bg-slate-50/70 flex items-center justify-end gap-2.5 shrink-0">
+                <button
+                  type="button"
+                  disabled={isSubmitting}
+                  onClick={() => setShowEntryModal(false)}
+                  className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-200/60 rounded-xl transition-colors cursor-pointer"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSubmitting}
+                  className={`py-2 px-5 rounded-xl font-bold transition-all disabled:opacity-50 text-xs text-white flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap ${
+                    type === 'RETUR'
+                      ? 'bg-blue-600 hover:bg-blue-700 active:scale-[0.99]'
+                      : 'bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99]'
+                  }`}
+                >
+                  {isSubmitting ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      <span>Menyimpan...</span>
+                    </>
+                  ) : type === 'RETUR' ? (
+                    <>
+                      <RotateCcw className="w-4 h-4" />
+                      <span>Simpan Retur &amp; Tambah ke Stok</span>
+                    </>
+                  ) : (
+                    <>
+                      <CheckCircle2 className="w-4 h-4" />
+                      <span>Simpan Transaksi Stok Masuk</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

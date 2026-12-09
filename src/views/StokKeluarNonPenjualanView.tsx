@@ -50,6 +50,7 @@ export const StokKeluarNonPenjualanView: React.FC<StokKeluarNonPenjualanViewProp
   const [customNotes, setCustomNotes] = useState<string>('');
   const [items, setItems] = useState<NonSalesItemEntry[]>([{ productId: '', qty: 1 }]);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+  const [showEntryModal, setShowEntryModal] = useState<boolean>(false);
 
   // Search and filter history
   const [searchQuery, setSearchQuery] = useState<string>('');
@@ -115,6 +116,13 @@ export const StokKeluarNonPenjualanView: React.FC<StokKeluarNonPenjualanViewProp
   }, [transactions, searchQuery]);
 
   const soPagination = usePagination(groupedSoRecords, 15);
+
+  const nonSalesSummary = useMemo(() => {
+    const nonSalesTx = transactions.filter((tx) => tx.type === 'KELUAR_NON_PENJUALAN');
+    const soSet = new Set(nonSalesTx.map((tx) => tx.referenceNo || 'NO-SO'));
+    const totalOut = nonSalesTx.reduce((sum, tx) => sum + tx.qty, 0);
+    return { soCount: soSet.size, totalOut };
+  }, [transactions]);
 
   const handleAddItem = () => {
     setItems((prev) => [...prev, { productId: '', qty: 1 }]);
@@ -197,10 +205,11 @@ export const StokKeluarNonPenjualanView: React.FC<StokKeluarNonPenjualanViewProp
         `No SO "${soNumber.trim()}" berhasil diproses (-${totalQty} unit).`
       );
 
-      // Reset
+      // Reset and close modal
       setSoNumber('SO-');
       setItems([{ productId: '', qty: 1 }]);
       setCustomNotes('');
+      setShowEntryModal(false);
       await onRefreshData();
     } catch (err: any) {
       showToast('error', 'Gagal Memproses Transaksi', err?.message || 'Terjadi kesalahan sistem.');
@@ -335,296 +344,158 @@ export const StokKeluarNonPenjualanView: React.FC<StokKeluarNonPenjualanViewProp
   };
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div className="space-y-5">
+      {/* Page Top Header */}
+      <div className="bg-white px-5 py-4 rounded-2xl border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h2 className="text-xl font-bold text-slate-800">Stok Keluar Non-Penjualan</h2>
+          <h2 className="text-lg font-bold text-slate-900 tracking-tight">
+            Stok Keluar Non-Penjualan
+          </h2>
           <p className="text-xs text-slate-500 mt-0.5">
-            Pengeluaran fisik barang untuk sample, tester, kebutuhan internal kantor, promosi, atau penggantian barang
+            Pengeluaran fisik barang untuk sample, tester, kebutuhan internal, promosi, atau penggantian barang (wajib Nomor SO).
           </p>
         </div>
-        <div>
-          <span className="text-xs font-semibold px-3 py-1.5 rounded-xl bg-purple-50 text-purple-700 border border-purple-200">
-            Terpisah dari Laporan Penjualan (Wajib No SO)
-          </span>
+
+        <div className="flex flex-wrap items-center gap-4 shrink-0">
+          <div className="hidden md:flex items-center gap-2 text-xs text-slate-500 tabular-nums">
+            <span>
+              <strong className="font-semibold text-slate-800">{nonSalesSummary.soCount}</strong> dokumen SO
+            </span>
+            <span aria-hidden="true">·</span>
+            <span>
+              <strong className="font-semibold text-purple-700">
+                {nonSalesSummary.totalOut.toLocaleString()}
+              </strong>{' '}
+              unit keluar
+            </span>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setShowEntryModal(true)}
+            className="px-4 py-2 rounded-xl text-xs font-semibold bg-purple-600 hover:bg-purple-700 text-white transition-colors cursor-pointer whitespace-nowrap flex items-center gap-1.5"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Catat Pengeluaran SO</span>
+          </button>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Form (5 cols) */}
-        <div className="lg:col-span-5 bg-white p-6 rounded-2xl border border-slate-200 shadow-xs">
-          <h3 className="text-sm font-bold text-slate-800 pb-3 border-b border-slate-100 flex items-center gap-2">
-            <ArrowUpRight className="w-4 h-4 text-purple-600" />
-            <span>Form Pengeluaran Non-Penjualan</span>
-          </h3>
-
-          <form onSubmit={handleSubmit} className="space-y-4 mt-4 text-xs">
-            {/* Tanggal & No SO */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label className="block font-semibold text-slate-700 mb-1">
-                  Tanggal Keluar <span className="text-rose-500">*</span>
-                </label>
-                <input
-                  type="date"
-                  required
-                  value={date}
-                  onChange={(e) => setDate(e.target.value)}
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:outline-hidden focus:border-blue-500 text-slate-800"
-                />
-              </div>
-
-              <div>
-                <label className="block font-semibold text-slate-700 mb-1">
-                  Nomor SO <span className="text-rose-500">*</span>
-                </label>
-                <input
-                  type="text"
-                  required
-                  placeholder="Contoh: SO-00125"
-                  value={soNumber}
-                  onChange={(e) => setSoNumber(e.target.value)}
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:outline-hidden focus:border-blue-500 font-mono text-slate-800 font-bold"
-                />
-              </div>
+      {/* Full-Width History of Non-Sales Grouped by SO */}
+      <div className="bg-white rounded-2xl border border-slate-200 flex flex-col overflow-hidden">
+        <div className="p-4 sm:p-5 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <div className="flex items-center gap-2 text-sm">
+              <h3 className="font-bold text-slate-900">Riwayat SO Non-Penjualan</h3>
+              <span className="text-xs text-slate-400" aria-hidden="true">·</span>
+              <span className="text-xs font-medium text-slate-500 tabular-nums">
+                {groupedSoRecords.length} dokumen
+              </span>
             </div>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Setiap nomor SO mencatat satu atau beberapa item barang keluar di luar transaksi penjualan
+            </p>
+          </div>
+          <div className="relative w-full sm:w-64 shrink-0">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400 pointer-events-none" />
+            <input
+              type="text"
+              placeholder="Cari No SO / Keperluan / Barang..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="w-full pl-8 pr-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-hidden focus:border-blue-400"
+            />
+          </div>
+        </div>
 
-            {/* Keperluan */}
-            <div>
-              <label className="block font-semibold text-slate-700 mb-1">
-                Keperluan Pengeluaran <span className="text-rose-500">*</span>
-              </label>
-              <select
-                value={purpose}
-                onChange={(e) => setPurpose(e.target.value)}
-                className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:outline-hidden focus:border-blue-500 text-slate-800"
-              >
-                <option value="Sample Produk">Sample Produk</option>
-                <option value="Produk Tester">Produk Tester</option>
-                <option value="Keperluan Internal Kantor">Keperluan Internal Kantor</option>
-                <option value="Penggantian Barang Rusak/Hilang">Penggantian Barang (Retur/Garansi)</option>
-                <option value="Keperluan Promosi / Event">Keperluan Promosi / Event</option>
-                <option value="Lainnya">Keperluan Lainnya</option>
-              </select>
-            </div>
-
-            {/* List Barang */}
-            <div>
-              <div className="flex items-center justify-between mb-2">
-                <label className="font-semibold text-slate-700">Item Barang & Kuantitas</label>
-                <button
-                  type="button"
-                  onClick={handleAddItem}
-                  className="flex items-center gap-1 text-[11px] font-semibold text-blue-600 hover:text-blue-700"
-                >
-                  <Plus className="w-3.5 h-3.5" /> Tambah Barang
-                </button>
-              </div>
-
-              <div className="space-y-2.5">
-                {items.map((it, idx) => {
-                  const selectedProd = products.find((p) => p.id === it.productId);
-                  const isInsufficient = selectedProd && selectedProd.currentStock < (Number(it.qty) || 0);
-
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs">
+            <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold uppercase tracking-wider text-[11px]">
+              <tr>
+                <th className="py-3 px-4 whitespace-nowrap">Tanggal</th>
+                <th className="py-3 px-4 whitespace-nowrap">Nomor SO</th>
+                <th className="py-3 px-4 min-w-[220px]">Keperluan / Keterangan</th>
+                <th className="py-3 px-3 text-center whitespace-nowrap">Jumlah Item</th>
+                <th className="py-3 px-4 text-right whitespace-nowrap">Total Qty Keluar</th>
+                <th className="py-3 px-4 text-right whitespace-nowrap">Aksi</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 text-slate-700">
+              {groupedSoRecords.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="py-12 text-center text-slate-400">
+                    Belum ada transaksi stok keluar non-penjualan.
+                  </td>
+                </tr>
+              ) : (
+                soPagination.paginatedItems.map((rec) => {
+                  const totalQty = rec.items.reduce((sum, it) => sum + it.qty, 0);
                   return (
-                    <div
-                      key={idx}
-                      className={`p-2.5 rounded-xl border relative transition-all ${
-                        isInsufficient
-                          ? 'bg-rose-50 border-rose-300'
-                          : 'bg-slate-50 border-slate-200'
-                      }`}
-                      style={{ zIndex: (items.length - idx) * 5 + 10 }}
-                    >
-                      <div className="flex items-start gap-2">
-                        <div className="flex-1 min-w-0">
-                          <ProductCombobox
-                            required
-                            products={activeProducts}
-                            value={it.productId}
-                            onChange={(val) => handleItemChange(idx, 'productId', val)}
-                            placeholder="Ketik nama barang / SKU..."
-                            stockPrefix="Tersedia"
-                          />
-                        </div>
-
-                        <div className="w-24 shrink-0">
-                          <input
-                            type="number"
-                            min="1"
-                            required
-                            placeholder="Qty"
-                            value={it.qty}
-                            onChange={(e) =>
-                              handleItemChange(idx, 'qty', Math.max(1, Number(e.target.value)))
-                            }
-                            className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-bold text-right focus:outline-hidden"
-                          />
-                        </div>
-
-                        {items.length > 1 && (
+                    <tr key={rec.soNumber} className="hover:bg-slate-50/80 transition-colors">
+                      <td className="py-3 px-4 whitespace-nowrap text-slate-600 font-mono tabular-nums text-[11px]">
+                        {formatWIBDateDisplay(rec.date)}
+                      </td>
+                      <td className="py-3 px-4 font-mono font-bold text-purple-700 whitespace-nowrap">
+                        {rec.soNumber}
+                      </td>
+                      <td className="py-3 px-4 text-slate-700 leading-snug">
+                        {rec.notes || '-'}
+                      </td>
+                      <td className="py-3 px-3 text-center text-slate-600 font-mono tabular-nums whitespace-nowrap">
+                        {rec.items.length} item
+                      </td>
+                      <td className="py-3 px-4 text-right font-mono tabular-nums font-bold text-rose-600 whitespace-nowrap">
+                        -{totalQty.toLocaleString()}
+                      </td>
+                      <td className="py-3 px-4 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center justify-end gap-1">
                           <button
                             type="button"
-                            onClick={() => handleRemoveItem(idx)}
-                            className="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg"
+                            onClick={() => setSelectedSoDetail(rec)}
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100 text-[11px] font-medium transition-colors cursor-pointer"
+                            title="Lihat Detail Transaksi"
                           >
-                            <Trash2 className="w-4 h-4" />
+                            <Eye className="w-3.5 h-3.5" />
+                            <span>Detail</span>
                           </button>
-                        )}
-                      </div>
-
-                      {selectedProd && (
-                        <div className="flex justify-between items-center text-[10px] mt-1.5 text-slate-500">
-                          <span>Stok Tersedia: <strong>{selectedProd.currentStock}</strong></span>
-                          {isInsufficient ? (
-                            <span className="text-rose-600 font-bold flex items-center gap-1">
-                              <AlertCircle className="w-3 h-3" /> Stok Tidak Cukup!
-                            </span>
-                          ) : (
-                            <span>
-                              Sisa Nanti:{' '}
-                              <strong className="text-purple-700">
-                                {selectedProd.currentStock - (Number(it.qty) || 0)}
-                              </strong>
-                            </span>
-                          )}
+                          <button
+                            type="button"
+                            onClick={() => handleOpenEditModal(rec)}
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-blue-600 hover:text-blue-700 hover:bg-blue-50 text-[11px] font-semibold transition-colors cursor-pointer"
+                            title="Edit Transaksi SO Ini"
+                          >
+                            <Edit3 className="w-3.5 h-3.5" />
+                            <span>Edit</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setSoToDelete(rec)}
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-rose-600 hover:text-rose-700 hover:bg-rose-50 text-[11px] font-semibold transition-colors cursor-pointer"
+                            title="Hapus Transaksi SO Ini & Kembalikan Stok"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                            <span>Hapus</span>
+                          </button>
                         </div>
-                      )}
-                    </div>
+                      </td>
+                    </tr>
                   );
-                })}
-              </div>
-            </div>
-
-            {/* Keterangan Tambahan */}
-            <div>
-              <label className="block font-semibold text-slate-700 mb-1">
-                Keterangan Tambahan / Penerima (Opsional)
-              </label>
-              <textarea
-                rows={2}
-                placeholder="Misal: Diberikan kepada Tim Marketing untuk pameran..."
-                value={customNotes}
-                onChange={(e) => setCustomNotes(e.target.value)}
-                className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:outline-hidden focus:border-blue-500 text-slate-800"
-              />
-            </div>
-
-            <button
-              type="submit"
-              disabled={isSubmitting}
-              className="w-full py-2.5 bg-purple-600 hover:bg-purple-700 text-white rounded-xl font-bold shadow-xs transition-all disabled:opacity-50 text-xs"
-            >
-              {isSubmitting ? 'Memproses Transaksi...' : 'Konfirmasi Pengeluaran Non-Penjualan'}
-            </button>
-          </form>
+                })
+              )}
+            </tbody>
+          </table>
         </div>
-
-        {/* History of Non-Sales Grouped by SO (7 cols) */}
-        <div className="lg:col-span-7 bg-white rounded-2xl border border-slate-200 shadow-xs flex flex-col overflow-hidden">
-          <div className="p-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
-              <h3 className="text-sm font-bold text-slate-800">Riwayat SO Non-Penjualan</h3>
-              <p className="text-[11px] text-slate-500">
-                Setiap nomor SO mencatat satu atau beberapa item barang keluar
-              </p>
-            </div>
-            <div className="relative w-full sm:w-48">
-              <Search className="absolute left-2.5 top-2 w-3.5 h-3.5 text-slate-400" />
-              <input
-                type="text"
-                placeholder="Cari No SO / Barang..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-8 pr-2.5 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-hidden"
-              />
-            </div>
-          </div>
-
-          <div className="flex-1 overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold uppercase tracking-wider">
-                <tr>
-                  <th className="py-2.5 px-3">Tanggal</th>
-                  <th className="py-2.5 px-3">Nomor SO</th>
-                  <th className="py-2.5 px-3">Keperluan / Keterangan</th>
-                  <th className="py-2.5 px-3 text-center">Jumlah Item</th>
-                  <th className="py-2.5 px-3 text-right">Total Qty Keluar</th>
-                  <th className="py-2.5 px-3 text-right">Aksi</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 text-slate-700">
-                {groupedSoRecords.length === 0 ? (
-                  <tr>
-                    <td colSpan={6} className="py-12 text-center text-slate-400">
-                      Belum ada transaksi stok keluar non-penjualan.
-                    </td>
-                  </tr>
-                ) : (
-                  soPagination.paginatedItems.map((rec) => {
-                    const totalQty = rec.items.reduce((sum, it) => sum + it.qty, 0);
-                    return (
-                      <tr key={rec.soNumber} className="hover:bg-slate-50/70">
-                        <td className="py-2.5 px-3 whitespace-nowrap text-slate-600 font-mono text-[11px]">
-                          {formatWIBDateDisplay(rec.date)}
-                        </td>
-                        <td className="py-2.5 px-3 font-mono font-bold text-purple-700 whitespace-nowrap">
-                          {rec.soNumber}
-                        </td>
-                        <td className="py-2.5 px-3 text-slate-600 max-w-[180px] truncate">
-                          {rec.notes}
-                        </td>
-                        <td className="py-2.5 px-3 text-center text-slate-500">
-                          {rec.items.length} Barang
-                        </td>
-                        <td className="py-2.5 px-3 text-right font-bold text-rose-600">
-                          -{totalQty.toLocaleString()}
-                        </td>
-                        <td className="py-2.5 px-3 text-right whitespace-nowrap">
-                          <div className="flex items-center justify-end gap-1">
-                            <button
-                              onClick={() => setSelectedSoDetail(rec)}
-                              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100 text-[11px] font-medium transition-colors"
-                              title="Lihat Detail Transaksi"
-                            >
-                              <Eye className="w-3.5 h-3.5" /> Detail
-                            </button>
-                            <button
-                              onClick={() => handleOpenEditModal(rec)}
-                              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-blue-600 hover:text-blue-700 hover:bg-blue-50 text-[11px] font-semibold transition-colors"
-                              title="Edit Transaksi SO Ini"
-                            >
-                              <Edit3 className="w-3.5 h-3.5" /> Edit
-                            </button>
-                            <button
-                              onClick={() => setSoToDelete(rec)}
-                              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-rose-600 hover:text-rose-700 hover:bg-rose-50 text-[11px] font-semibold transition-colors"
-                              title="Hapus Transaksi SO Ini & Kembalikan Stok"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" /> Hapus
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })
-                )}
-              </tbody>
-            </table>
-          </div>
-          <TablePagination
-            currentPage={soPagination.currentPage}
-            totalPages={soPagination.totalPages}
-            totalItems={soPagination.totalItems}
-            pageSize={soPagination.pageSize}
-            startIndex={soPagination.startIndex}
-            endIndex={soPagination.endIndex}
-            onPageChange={soPagination.setCurrentPage}
-            onPageSizeChange={soPagination.setPageSize}
-            itemLabel="SO"
-          />
-        </div>
+        <TablePagination
+          currentPage={soPagination.currentPage}
+          totalPages={soPagination.totalPages}
+          totalItems={soPagination.totalItems}
+          pageSize={soPagination.pageSize}
+          startIndex={soPagination.startIndex}
+          endIndex={soPagination.endIndex}
+          onPageChange={soPagination.setCurrentPage}
+          onPageSizeChange={soPagination.setPageSize}
+          itemLabel="SO"
+        />
       </div>
 
       {/* SO Detail Modal */}
@@ -988,6 +859,232 @@ export const StokKeluarNonPenjualanView: React.FC<StokKeluarNonPenjualanViewProp
                     <>
                       <Edit3 className="w-3.5 h-3.5" />
                       <span>Simpan & Sesuaikan Stok</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+      {/* Pop-Up Modal: Catat Pengeluaran SO */}
+      {showEntryModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs animate-in fade-in duration-150">
+          <div
+            className="w-full max-w-3xl bg-white rounded-2xl shadow-2xl border border-slate-200 max-h-[90vh] flex flex-col overflow-hidden animate-in zoom-in-95 duration-200"
+            role="dialog"
+            aria-modal="true"
+          >
+            {/* Modal Header */}
+            <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between gap-3 shrink-0 bg-slate-50/70">
+              <div className="flex items-center gap-3">
+                <div className="w-9 h-9 rounded-xl bg-purple-100 text-purple-600 flex items-center justify-center shrink-0">
+                  <ArrowUpRight className="w-4 h-4" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-bold text-slate-900">Catat Pengeluaran Non-Penjualan (SO)</h3>
+                  <p className="text-[11px] text-slate-500">
+                    Terpisah dari laporan penjualan marketplace · Wajib mencantumkan Nomor SO
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={isSubmitting}
+                onClick={() => setShowEntryModal(false)}
+                className="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-200/60 transition-colors cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSubmit} className="flex-1 flex flex-col overflow-hidden text-xs">
+              <div className="p-5 sm:p-6 overflow-y-auto space-y-4 flex-1 pb-24">
+                {/* 3-Column Metadata */}
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <div>
+                    <label className="block font-semibold text-slate-700 mb-1.5">
+                      Tanggal Keluar <span className="text-rose-500">*</span>
+                    </label>
+                    <input
+                      type="date"
+                      required
+                      value={date}
+                      onChange={(e) => setDate(e.target.value)}
+                      className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:outline-hidden focus:border-blue-500 text-slate-800 font-mono"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block font-semibold text-slate-700 mb-1.5">
+                      Nomor SO <span className="text-rose-500">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="Contoh: SO-00125"
+                      value={soNumber}
+                      onChange={(e) => setSoNumber(e.target.value)}
+                      className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:outline-hidden focus:border-blue-500 font-mono text-slate-800 font-bold"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block font-semibold text-slate-700 mb-1.5">
+                      Keperluan Pengeluaran <span className="text-rose-500">*</span>
+                    </label>
+                    <select
+                      value={purpose}
+                      onChange={(e) => setPurpose(e.target.value)}
+                      className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:outline-hidden focus:border-blue-500 text-slate-800"
+                    >
+                      <option value="Sample Produk">Sample Produk</option>
+                      <option value="Produk Tester">Produk Tester</option>
+                      <option value="Keperluan Internal Kantor">Keperluan Internal Kantor</option>
+                      <option value="Penggantian Barang Rusak/Hilang">Penggantian Barang (Retur/Garansi)</option>
+                      <option value="Keperluan Promosi / Event">Keperluan Promosi / Event</option>
+                      <option value="Lainnya">Keperluan Lainnya</option>
+                    </select>
+                  </div>
+                </div>
+
+                {/* Items List */}
+                <div className="space-y-2 pt-1">
+                  <div className="flex items-center justify-between">
+                    <label className="font-semibold text-slate-700">
+                      Item Barang &amp; Kuantitas <span className="text-rose-500">*</span>
+                    </label>
+                    <button
+                      type="button"
+                      onClick={handleAddItem}
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 hover:text-blue-700 cursor-pointer"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>Tambah Barang</span>
+                    </button>
+                  </div>
+
+                  <div className="space-y-2">
+                    {items.map((it, idx) => {
+                      const selectedProd = products.find((p) => p.id === it.productId);
+                      const isInsufficient =
+                        selectedProd && selectedProd.currentStock < (Number(it.qty) || 0);
+
+                      return (
+                        <div
+                          key={idx}
+                          className={`p-2.5 rounded-xl border relative transition-all ${
+                            isInsufficient
+                              ? 'bg-rose-50 border-rose-300'
+                              : 'bg-slate-50 border-slate-200'
+                          }`}
+                          style={{ zIndex: (items.length - idx) * 5 + 10 }}
+                        >
+                          <div className="flex items-start gap-2.5">
+                            <div className="flex-1 min-w-0">
+                              <ProductCombobox
+                                required
+                                products={activeProducts}
+                                value={it.productId}
+                                onChange={(val) => handleItemChange(idx, 'productId', val)}
+                                placeholder="Ketik nama barang / SKU..."
+                                stockPrefix="Tersedia"
+                              />
+                              {selectedProd && (
+                                <div className="flex items-center justify-between text-[11px] mt-1 pl-1 text-slate-500 tabular-nums">
+                                  <span>
+                                    Tersedia: <strong className="text-slate-700">{selectedProd.currentStock.toLocaleString()}</strong>
+                                  </span>
+                                  {isInsufficient ? (
+                                    <span className="text-rose-600 font-bold flex items-center gap-1">
+                                      <AlertCircle className="w-3 h-3" /> Stok tidak cukup
+                                    </span>
+                                  ) : (
+                                    <span>
+                                      Sisa nanti:{' '}
+                                      <strong className="text-purple-700 font-mono">
+                                        {(selectedProd.currentStock - (Number(it.qty) || 0)).toLocaleString()} unit
+                                      </strong>
+                                    </span>
+                                  )}
+                                </div>
+                              )}
+                            </div>
+
+                            <div className="w-28 shrink-0">
+                              <div className="flex items-center bg-white border border-slate-300 rounded-xl overflow-hidden focus-within:border-blue-500">
+                                <span className="pl-2.5 text-[11px] text-slate-400 font-medium select-none">
+                                  Qty
+                                </span>
+                                <input
+                                  type="number"
+                                  min="1"
+                                  required
+                                  value={it.qty}
+                                  onChange={(e) =>
+                                    handleItemChange(idx, 'qty', Math.max(1, Number(e.target.value)))
+                                  }
+                                  className="w-full px-2 py-2 text-xs font-bold font-mono tabular-nums text-right focus:outline-hidden text-slate-800"
+                                />
+                              </div>
+                            </div>
+
+                            {items.length > 1 && (
+                              <button
+                                type="button"
+                                onClick={() => handleRemoveItem(idx)}
+                                className="p-2 text-slate-400 hover:text-rose-600 rounded-lg hover:bg-rose-50 transition-colors cursor-pointer"
+                                title="Hapus baris ini"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Notes */}
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1.5">
+                    Keterangan Tambahan / Penerima (Opsional)
+                  </label>
+                  <textarea
+                    rows={2}
+                    placeholder="Misal: Diberikan kepada Tim Marketing untuk pameran..."
+                    value={customNotes}
+                    onChange={(e) => setCustomNotes(e.target.value)}
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:outline-hidden focus:border-blue-500 text-slate-800"
+                  />
+                </div>
+              </div>
+
+              {/* Modal Footer */}
+              <div className="px-6 py-4 border-t border-slate-100 bg-slate-50/70 flex items-center justify-end gap-2.5 shrink-0">
+                <button
+                  type="button"
+                  disabled={isSubmitting}
+                  onClick={() => setShowEntryModal(false)}
+                  className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-200/60 rounded-xl transition-colors cursor-pointer"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSubmitting}
+                  className="py-2 px-5 bg-purple-600 hover:bg-purple-700 active:scale-[0.99] text-white rounded-xl font-bold transition-all disabled:opacity-50 text-xs flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap"
+                >
+                  {isSubmitting ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      <span>Memproses Transaksi...</span>
+                    </>
+                  ) : (
+                    <>
+                      <ArrowUpRight className="w-4 h-4" />
+                      <span>Konfirmasi Pengeluaran Non-Penjualan</span>
                     </>
                   )}
                 </button>

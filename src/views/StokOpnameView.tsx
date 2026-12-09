@@ -192,115 +192,140 @@ export const StokOpnameView: React.FC<StokOpnameViewProps> = ({
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       {/* Top Header */}
-      <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="bg-white px-5 py-4 rounded-2xl border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h2 className="text-xl font-bold text-slate-800">Stok Opname Gudang</h2>
+          <h2 className="text-lg font-bold text-slate-900 tracking-tight">Stok Opname Gudang</h2>
           <p className="text-xs text-slate-500 mt-0.5">
-            Pencocokan kuantitas fisik gudang dengan stok sistem dan pembuatan transaksi penyesuaian atomik
+            Pencocokan kuantitas fisik gudang dengan stok sistem dan pembuatan transaksi penyesuaian atomik.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-3 shrink-0">
+          <div className="hidden lg:flex items-center gap-2 text-xs text-slate-500 tabular-nums mr-1">
+            <span>
+              <strong className="font-semibold text-slate-800">{summary.totalItems}</strong> SKU
+            </span>
+            <span aria-hidden="true">·</span>
+            <span>
+              <strong className="font-semibold text-slate-800">{opnames.length}</strong> sesi tercatat
+            </span>
+          </div>
+
           <button
             onClick={handleSaveDraft}
             disabled={isSubmitting}
-            className="flex items-center gap-1.5 px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-semibold transition-all disabled:opacity-50"
+            className="flex items-center gap-1.5 px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-semibold transition-colors disabled:opacity-50 whitespace-nowrap cursor-pointer"
           >
             <Save className="w-3.5 h-3.5 text-slate-600" />
             <span>Simpan Draft</span>
           </button>
           <button
             onClick={() => setShowReviewModal(true)}
-            className="flex items-center gap-1.5 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-semibold shadow-xs transition-all"
+            className="flex items-center gap-1.5 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer"
           >
             <ClipboardCheck className="w-4 h-4" />
-            <span>Review & Konfirmasi Penyesuaian</span>
+            <span>Review &amp; Konfirmasi</span>
           </button>
         </div>
       </div>
 
       {/* Date & Note inputs */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-white p-4 rounded-xl border border-slate-200 text-xs">
-        <div>
-          <label className="block font-semibold text-slate-700 mb-1">Tanggal Stok Opname</label>
+      <div className="grid grid-cols-1 md:grid-cols-12 gap-4 bg-white p-5 rounded-2xl border border-slate-200 text-xs">
+        <div className="md:col-span-4">
+          <label className="block font-semibold text-slate-700 mb-1.5">Tanggal Stok Opname</label>
           <input
             type="date"
             value={date}
             onChange={(e) => setDate(e.target.value)}
-            className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-slate-800 focus:outline-hidden"
+            className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-slate-800 font-mono focus:bg-white focus:outline-hidden focus:border-blue-500"
           />
         </div>
-        <div className="sm:col-span-2">
-          <label className="block font-semibold text-slate-700 mb-1">Keterangan / Sesi Opname</label>
+        <div className="md:col-span-8">
+          <label className="block font-semibold text-slate-700 mb-1.5">Keterangan / Sesi Opname</label>
           <input
             type="text"
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
             placeholder="Contoh: Stok Opname Awal Bulan November 2026..."
-            className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-slate-800 focus:outline-hidden"
+            className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-slate-800 focus:bg-white focus:outline-hidden focus:border-blue-500"
           />
         </div>
       </div>
 
-      {/* Summary KPI Badges */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <div className="bg-white p-3.5 rounded-xl border border-slate-200">
+      {/* Summary KPI Cards */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
+        <div className="bg-white p-4 rounded-2xl border border-slate-200">
           <p className="text-[11px] text-slate-500 font-medium">Total Barang Dicek</p>
-          <p className="text-xl font-bold text-slate-800 mt-0.5">{summary.totalItems} SKU</p>
+          <p className="text-xl font-bold font-mono tabular-nums text-slate-900 mt-1">
+            {summary.totalItems.toLocaleString()} <span className="text-xs font-sans font-semibold text-slate-500">SKU</span>
+          </p>
         </div>
-        <div className="bg-white p-3.5 rounded-xl border border-emerald-200 bg-emerald-50/30">
+        <div className="p-4 rounded-2xl border border-emerald-200 bg-emerald-50/40">
           <p className="text-[11px] text-emerald-700 font-medium">Stok Sesuai (Selisih 0)</p>
-          <p className="text-xl font-bold text-emerald-800 mt-0.5">{summary.matched} SKU</p>
+          <p className="text-xl font-bold font-mono tabular-nums text-emerald-800 mt-1">
+            {summary.matched.toLocaleString()} <span className="text-xs font-sans font-semibold text-emerald-700">SKU</span>
+          </p>
         </div>
-        <div className="bg-white p-3.5 rounded-xl border border-blue-200 bg-blue-50/30">
+        <div className="p-4 rounded-2xl border border-blue-200 bg-blue-50/40">
           <p className="text-[11px] text-blue-700 font-medium">Fisik Lebih Banyak (+)</p>
-          <p className="text-xl font-bold text-blue-800 mt-0.5">{summary.surplus} SKU</p>
+          <p className="text-xl font-bold font-mono tabular-nums text-blue-800 mt-1">
+            {summary.surplus.toLocaleString()} <span className="text-xs font-sans font-semibold text-blue-700">SKU</span>
+          </p>
         </div>
-        <div className="bg-white p-3.5 rounded-xl border border-rose-200 bg-rose-50/30">
+        <div className="p-4 rounded-2xl border border-rose-200 bg-rose-50/40">
           <p className="text-[11px] text-rose-700 font-medium">Fisik Kurang (-)</p>
-          <p className="text-xl font-bold text-rose-800 mt-0.5">{summary.deficit} SKU</p>
+          <p className="text-xl font-bold font-mono tabular-nums text-rose-800 mt-1">
+            {summary.deficit.toLocaleString()} <span className="text-xs font-sans font-semibold text-rose-700">SKU</span>
+          </p>
         </div>
       </div>
 
-      {/* Search & Filter Bar */}
-      <div className="flex flex-col sm:flex-row items-center justify-between gap-3 bg-white p-4 rounded-xl border border-slate-200">
-        <div className="relative w-full sm:w-80">
-          <Search className="absolute left-3 top-2.5 w-4 h-4 text-slate-400" />
-          <input
-            type="text"
-            placeholder="Cari nama barang..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="w-full pl-9 pr-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-hidden"
-          />
+      {/* Opname Count Input Table with Unified Toolbar */}
+      <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+        <div className="p-4 sm:p-5 border-b border-slate-200 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div className="flex items-center gap-2 text-sm">
+            <h3 className="font-bold text-slate-900">Daftar Hitung Fisik Barang</h3>
+            <span className="text-xs text-slate-400" aria-hidden="true">·</span>
+            <span className="text-xs font-medium text-slate-500 tabular-nums">
+              {filteredItems.length} item tampil
+            </span>
+          </div>
+
+          <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+            <label className="flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer whitespace-nowrap">
+              <input
+                type="checkbox"
+                checked={filterSelisihOnly}
+                onChange={(e) => setFilterSelisihOnly(e.target.checked)}
+                className="w-4 h-4 rounded text-blue-600 border-slate-300 cursor-pointer"
+              />
+              <span>Hanya tampilkan berselisih</span>
+            </label>
+
+            <div className="relative w-full sm:w-64">
+              <Search className="absolute left-3 top-2.5 w-3.5 h-3.5 text-slate-400 pointer-events-none" />
+              <input
+                type="text"
+                placeholder="Cari nama barang..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                className="w-full pl-8 pr-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-hidden focus:border-blue-500"
+              />
+            </div>
+          </div>
         </div>
 
-        <div className="flex items-center gap-3">
-          <label className="flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
-            <input
-              type="checkbox"
-              checked={filterSelisihOnly}
-              onChange={(e) => setFilterSelisihOnly(e.target.checked)}
-              className="rounded text-blue-600"
-            />
-            <span>Hanya tampilkan barang yang berselisih</span>
-          </label>
-        </div>
-      </div>
-
-      {/* Opname Count Input Table */}
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold uppercase tracking-wider">
+            <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold uppercase tracking-wider text-[11px]">
               <tr>
-                <th className="py-3 px-4">No</th>
-                <th className="py-3 px-4">Nama Barang</th>
-                <th className="py-3 px-4 text-right">Stok Sistem Saat Ini</th>
-                <th className="py-3 px-4 text-right w-36">Hitung Fisik Aktual</th>
-                <th className="py-3 px-4 text-center">Selisih (Fisik - Sistem)</th>
-                <th className="py-3 px-4">Catatan Perbedaan (Opsional)</th>
+                <th className="py-3 px-4 whitespace-nowrap">No</th>
+                <th className="py-3 px-4 min-w-[220px]">Nama Barang</th>
+                <th className="py-3 px-4 text-right whitespace-nowrap">Stok Sistem</th>
+                <th className="py-3 px-4 text-right w-36 whitespace-nowrap">Hitung Fisik</th>
+                <th className="py-3 px-4 text-center whitespace-nowrap">Selisih</th>
+                <th className="py-3 px-4 min-w-[200px]">Catatan Perbedaan (Opsional)</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-slate-700">
@@ -313,20 +338,20 @@ export const StokOpnameView: React.FC<StokOpnameViewProps> = ({
               ) : (
                 opnameItemsPagination.paginatedItems.map((it, idx) => {
                   let badge = (
-                    <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                    <span className="inline-block px-2 py-0.5 rounded-md text-[11px] font-mono font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 whitespace-nowrap">
                       0 (Sesuai)
                     </span>
                   );
 
                   if (it.difference > 0) {
                     badge = (
-                      <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-blue-50 text-blue-700 border border-blue-200">
+                      <span className="inline-block px-2 py-0.5 rounded-md text-[11px] font-mono font-bold bg-blue-50 text-blue-700 border border-blue-200 whitespace-nowrap">
                         +{it.difference} (Lebih)
                       </span>
                     );
                   } else if (it.difference < 0) {
                     badge = (
-                      <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-200">
+                      <span className="inline-block px-2 py-0.5 rounded-md text-[11px] font-mono font-bold bg-rose-50 text-rose-700 border border-rose-200 whitespace-nowrap">
                         {it.difference} (Kurang)
                       </span>
                     );
@@ -339,23 +364,23 @@ export const StokOpnameView: React.FC<StokOpnameViewProps> = ({
                         it.difference !== 0 ? 'bg-amber-50/30' : ''
                       }`}
                     >
-                      <td className="py-3 px-4 text-slate-400 font-mono text-[11px] tabular-nums">
+                      <td className="py-3 px-4 text-slate-400 font-mono text-[11px] tabular-nums whitespace-nowrap">
                         {opnameItemsPagination.startIndex + idx + 1}
                       </td>
                       <td className="py-3 px-4 font-semibold text-slate-900">{it.productName}</td>
-                      <td className="py-3 px-4 text-right font-bold text-slate-800 text-sm">
+                      <td className="py-3 px-4 text-right font-bold font-mono tabular-nums text-slate-800 text-sm whitespace-nowrap">
                         {it.systemStock.toLocaleString()}
                       </td>
-                      <td className="py-3 px-4 text-right">
+                      <td className="py-3 px-4 text-right whitespace-nowrap">
                         <input
                           type="number"
                           min="0"
                           value={it.physicalStock}
                           onChange={(e) => handlePhysicalChange(it.productId, e.target.value)}
-                          className="w-28 px-2.5 py-1.5 text-right font-extrabold text-slate-900 bg-white border border-slate-300 rounded-lg text-xs focus:outline-hidden focus:border-blue-500 shadow-2xs"
+                          className="w-28 px-2.5 py-1.5 text-right font-extrabold font-mono tabular-nums text-slate-900 bg-white border border-slate-300 rounded-lg text-xs focus:outline-hidden focus:border-blue-500"
                         />
                       </td>
-                      <td className="py-3 px-4 text-center">{badge}</td>
+                      <td className="py-3 px-4 text-center whitespace-nowrap">{badge}</td>
                       <td className="py-3 px-4">
                         <input
                           type="text"
@@ -364,7 +389,7 @@ export const StokOpnameView: React.FC<StokOpnameViewProps> = ({
                           onChange={(e) =>
                             setItemNotes((prev) => ({ ...prev, [it.productId]: e.target.value }))
                           }
-                          className="w-full px-2.5 py-1 bg-white border border-slate-200 rounded-md text-[11px] text-slate-700 focus:outline-hidden"
+                          className="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-[11px] text-slate-700 focus:outline-hidden focus:border-blue-500"
                         />
                       </td>
                     </tr>
@@ -388,28 +413,28 @@ export const StokOpnameView: React.FC<StokOpnameViewProps> = ({
       </div>
 
       {/* History of Past Opnames */}
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
-        <div className="p-4 border-b border-slate-200 flex items-center justify-between">
+      <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+        <div className="p-4 sm:p-5 border-b border-slate-200 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <History className="w-4 h-4 text-blue-600" />
-            <h3 className="text-sm font-bold text-slate-800">Riwayat Sesi Stok Opname</h3>
+            <h3 className="text-sm font-bold text-slate-900">Riwayat Sesi Stok Opname</h3>
           </div>
-          <span className="text-xs text-slate-500">
-            Total {opnames.length} sesi opname tercatat
+          <span className="text-xs text-slate-500 tabular-nums">
+            Total {opnames.length} sesi tercatat
           </span>
         </div>
 
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold uppercase tracking-wider">
+            <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold uppercase tracking-wider text-[11px]">
               <tr>
-                <th className="py-2.5 px-3">ID Sesi</th>
-                <th className="py-2.5 px-3">Tanggal Opname</th>
-                <th className="py-2.5 px-3">Status</th>
-                <th className="py-2.5 px-3">Keterangan</th>
-                <th className="py-2.5 px-3 text-center">Total Selisih Net</th>
-                <th className="py-2.5 px-3">Petugas</th>
-                <th className="py-2.5 px-3 text-right">Aksi</th>
+                <th className="py-3 px-4 whitespace-nowrap">ID Sesi</th>
+                <th className="py-3 px-3 whitespace-nowrap">Tanggal Opname</th>
+                <th className="py-3 px-3 whitespace-nowrap">Status</th>
+                <th className="py-3 px-3 min-w-[180px]">Keterangan</th>
+                <th className="py-3 px-3 text-right whitespace-nowrap">Total Selisih Net</th>
+                <th className="py-3 px-3 whitespace-nowrap">Petugas</th>
+                <th className="py-3 px-4 text-right whitespace-nowrap">Aksi</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-slate-700">
@@ -421,26 +446,26 @@ export const StokOpnameView: React.FC<StokOpnameViewProps> = ({
                 </tr>
               ) : (
                 opnamesHistoryPagination.paginatedItems.map((sess) => (
-                  <tr key={sess.id} className="hover:bg-slate-50/70">
-                    <td className="py-2.5 px-3 font-mono font-bold text-blue-600">{sess.id}</td>
-                    <td className="py-2.5 px-3 font-mono">
+                  <tr key={sess.id} className="hover:bg-slate-50/70 transition-colors">
+                    <td className="py-3 px-4 font-mono font-bold text-blue-600 whitespace-nowrap">{sess.id}</td>
+                    <td className="py-3 px-3 font-mono tabular-nums whitespace-nowrap">
                       {formatWIBDateDisplay(sess.date)}
                     </td>
-                    <td className="py-2.5 px-3">
+                    <td className="py-3 px-3 whitespace-nowrap">
                       <span
-                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                        className={`inline-block px-2 py-0.5 rounded-md text-[10px] font-bold ${
                           sess.status === 'CONFIRMED'
-                            ? 'bg-emerald-100 text-emerald-800'
-                            : 'bg-amber-100 text-amber-800'
+                            ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                            : 'bg-amber-50 text-amber-700 border border-amber-200'
                         }`}
                       >
                         {sess.status === 'CONFIRMED' ? 'Disesuaikan' : 'Draft'}
                       </span>
                     </td>
-                    <td className="py-2.5 px-3 text-slate-700 max-w-[200px] truncate">
+                    <td className="py-3 px-3 text-slate-700">
                       {sess.notes || '-'}
                     </td>
-                    <td className="py-2.5 px-3 text-center font-bold">
+                    <td className="py-3 px-3 text-right font-bold font-mono tabular-nums whitespace-nowrap">
                       <span
                         className={
                           sess.totalDifference > 0
@@ -453,22 +478,24 @@ export const StokOpnameView: React.FC<StokOpnameViewProps> = ({
                         {sess.totalDifference > 0 ? `+${sess.totalDifference}` : sess.totalDifference} Unit
                       </span>
                     </td>
-                    <td className="py-2.5 px-3 text-slate-500">{sess.createdBy}</td>
-                    <td className="py-2.5 px-3 text-right space-x-1">
-                      {sess.status === 'DRAFT' && (
+                    <td className="py-3 px-3 text-slate-500 whitespace-nowrap">{sess.createdBy}</td>
+                    <td className="py-3 px-4 text-right whitespace-nowrap">
+                      <div className="inline-flex items-center justify-end gap-1.5">
+                        {sess.status === 'DRAFT' && (
+                          <button
+                            onClick={() => handleLoadDraft(sess)}
+                            className="px-2.5 py-1 bg-amber-50 text-amber-700 hover:bg-amber-100 rounded-lg text-[11px] font-semibold cursor-pointer"
+                          >
+                            Lanjutkan Draft
+                          </button>
+                        )}
                         <button
-                          onClick={() => handleLoadDraft(sess)}
-                          className="px-2 py-1 bg-amber-50 text-amber-700 hover:bg-amber-100 rounded-md text-[11px] font-semibold"
+                          onClick={() => setSelectedPastOpname(sess)}
+                          className="px-2.5 py-1 bg-slate-100 text-slate-700 hover:bg-slate-200 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
                         >
-                          Lanjutkan Draft
+                          <Eye className="w-3 h-3" /> Detail
                         </button>
-                      )}
-                      <button
-                        onClick={() => setSelectedPastOpname(sess)}
-                        className="px-2 py-1 bg-slate-100 text-slate-700 hover:bg-slate-200 rounded-md text-[11px] font-semibold inline-flex items-center gap-1"
-                      >
-                        <Eye className="w-3 h-3" /> Detail
-                      </button>
+                      </div>
                     </td>
                   </tr>
                 ))

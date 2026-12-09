@@ -520,31 +520,45 @@ export const MasterBarangView: React.FC<MasterBarangViewProps> = ({
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       {/* Top action bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
+      <div className="bg-white px-5 py-4 rounded-2xl border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h2 className="text-xl font-bold text-slate-800">Master Data Barang</h2>
+          <h2 className="text-lg font-bold text-slate-900 tracking-tight">Master Data Barang</h2>
           <p className="text-xs text-slate-500 mt-0.5">
-            Daftar seluruh item barang gudang terpusat dan batas minimum persediaan
+            Daftar seluruh item barang gudang terpusat, kode barcode, dan batas minimum persediaan.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-3 shrink-0">
+          <div className="hidden lg:flex items-center gap-2 text-xs text-slate-500 tabular-nums mr-1">
+            <span>
+              <strong className="font-semibold text-slate-800">{products.length}</strong> SKU
+            </span>
+            <span aria-hidden="true">·</span>
+            <span>
+              <strong className="font-semibold text-emerald-700">{inStockCount}</strong> tersedia
+            </span>
+            <span aria-hidden="true">·</span>
+            <span>
+              <strong className="font-semibold text-rose-600">{emptyStockCount}</strong> habis
+            </span>
+          </div>
+
           {products.length > 0 && (
             <button
               onClick={handleTriggerDeleteAll}
-              className="flex items-center gap-1.5 px-3.5 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-xl text-xs font-semibold transition-all"
+              className="flex items-center gap-1.5 px-3 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer"
               title="Hapus seluruh master barang gudang"
             >
-              <Trash2 className="w-4 h-4 text-rose-600" />
-              <span>Hapus Semua Barang</span>
+              <Trash2 className="w-3.5 h-3.5 text-rose-600" />
+              <span>Hapus Semua</span>
             </button>
           )}
           <button
             onClick={() => setShowUploadModal(true)}
-            className="flex items-center gap-2 px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-semibold transition-all"
+            className="flex items-center gap-1.5 px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer"
           >
-            <Upload className="w-4 h-4 text-slate-600" />
+            <Upload className="w-3.5 h-3.5 text-slate-600" />
             <span>Upload Excel/CSV</span>
           </button>
           <button
@@ -555,20 +569,20 @@ export const MasterBarangView: React.FC<MasterBarangViewProps> = ({
               setAddMinStock(0);
               setShowAddModal(true);
             }}
-            className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-semibold shadow-xs transition-all"
+            className="flex items-center gap-1.5 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer"
           >
             <Plus className="w-4 h-4" />
-            <span>Tambah Barang Manual</span>
+            <span>Tambah Barang</span>
           </button>
         </div>
       </div>
 
       {/* Floating / Active Selection Action Bar */}
       {selectedIds.size > 0 && (
-        <div className="bg-blue-50 border border-blue-200 p-3.5 rounded-2xl flex flex-wrap items-center justify-between gap-3 text-xs text-blue-900 shadow-xs animate-in fade-in duration-200">
+        <div className="bg-blue-50 border border-blue-200 px-4 py-3 rounded-2xl flex flex-wrap items-center justify-between gap-3 text-xs text-blue-900 animate-in fade-in duration-200">
           <div className="flex items-center gap-2">
             <CheckSquare className="w-4 h-4 text-blue-600 shrink-0" />
-            <span className="font-bold">
+            <span className="font-bold tabular-nums">
               {selectedIds.size} dari {products.length} barang dipilih
             </span>
             {selectedIds.size < products.length && (
@@ -584,63 +598,24 @@ export const MasterBarangView: React.FC<MasterBarangViewProps> = ({
           <div className="flex items-center gap-2">
             <button
               onClick={handleClearSelection}
-              className="px-3 py-1.5 bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 rounded-xl font-medium transition-all"
+              className="px-3 py-1.5 bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 rounded-xl font-medium transition-colors cursor-pointer"
             >
               Batalkan Pilihan
             </button>
             <button
               onClick={handleTriggerDeleteSelected}
-              className="flex items-center gap-1.5 px-3.5 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl font-bold shadow-xs transition-all"
+              className="flex items-center gap-1.5 px-3.5 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl font-bold transition-colors cursor-pointer"
             >
               <Trash2 className="w-3.5 h-3.5" />
-              <span>Hapus {selectedIds.size} Barang Terpilih</span>
+              <span>Hapus {selectedIds.size} Terpilih</span>
             </button>
           </div>
         </div>
       )}
 
-      {/* Filter and Search */}
-      <div className="flex flex-col sm:flex-row items-center justify-between gap-3 bg-white p-4 rounded-xl border border-slate-200">
-        <div className="relative w-full sm:w-80">
-          <Search className="absolute left-3 top-2.5 w-4 h-4 text-slate-400" />
-          <input
-            type="text"
-            placeholder="Cari nama barang, ID, atau kode barcode..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="w-full pl-9 pr-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-hidden focus:border-blue-500"
-          />
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-          <Filter className="w-4 h-4 text-slate-400 shrink-0" />
-          <select
-            value={stockFilter}
-            onChange={(e) => setStockFilter(e.target.value as 'IN_STOCK' | 'EMPTY' | 'ALL')}
-            className="text-xs bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 focus:outline-hidden text-slate-700 font-medium"
-          >
-            <option value="IN_STOCK">Stok Tersedia (&gt; 0) ({inStockCount})</option>
-            <option value="EMPTY">Stok Habis / 0 ({emptyStockCount})</option>
-            <option value="ALL">Semua Stok ({products.length})</option>
-          </select>
-          <select
-            value={statusFilter}
-            onChange={(e: any) => setStatusFilter(e.target.value)}
-            className="text-xs bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 focus:outline-hidden text-slate-700"
-          >
-            <option value="ALL">Semua Status</option>
-            <option value="ACTIVE">Hanya Aktif</option>
-            <option value="INACTIVE">Hanya Nonaktif</option>
-          </select>
-          <span className="text-xs text-slate-500 whitespace-nowrap pl-1">
-            Total: <strong className="tabular-nums">{filteredProducts.length}</strong> barang
-          </span>
-        </div>
-      </div>
-
       {/* Out-of-stock reminder strip */}
       {emptyStockCount > 0 && (
-        <div className="bg-rose-50/80 border border-rose-200 rounded-xl px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+        <div className="bg-rose-50/80 border border-rose-200 rounded-2xl px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
           <div className="flex items-start sm:items-center gap-2.5 text-rose-900">
             <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5 sm:mt-0" />
             <p className="leading-relaxed">
@@ -694,11 +669,56 @@ export const MasterBarangView: React.FC<MasterBarangViewProps> = ({
         </div>
       )}
 
-      {/* Product Table */}
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+      {/* Product Table with Unified Toolbar */}
+      <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+        <div className="p-4 sm:p-5 border-b border-slate-200 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div className="flex items-center gap-2 text-sm">
+            <h3 className="font-bold text-slate-900">Daftar Master Barang</h3>
+            <span className="text-xs text-slate-400" aria-hidden="true">·</span>
+            <span className="text-xs font-medium text-slate-500 tabular-nums">
+              {filteredProducts.length} barang
+            </span>
+          </div>
+
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 w-full lg:w-auto">
+            <div className="flex flex-wrap items-center gap-2">
+              <Filter className="w-3.5 h-3.5 text-slate-400 shrink-0 hidden sm:block" />
+              <select
+                value={stockFilter}
+                onChange={(e) => setStockFilter(e.target.value as 'IN_STOCK' | 'EMPTY' | 'ALL')}
+                className="text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 focus:bg-white focus:outline-hidden focus:border-blue-500 text-slate-700 font-medium"
+              >
+                <option value="IN_STOCK">Stok Tersedia (&gt; 0) ({inStockCount})</option>
+                <option value="EMPTY">Stok Habis / 0 ({emptyStockCount})</option>
+                <option value="ALL">Semua Stok ({products.length})</option>
+              </select>
+              <select
+                value={statusFilter}
+                onChange={(e: any) => setStatusFilter(e.target.value)}
+                className="text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 focus:bg-white focus:outline-hidden focus:border-blue-500 text-slate-700"
+              >
+                <option value="ALL">Semua Status</option>
+                <option value="ACTIVE">Hanya Aktif</option>
+                <option value="INACTIVE">Hanya Nonaktif</option>
+              </select>
+            </div>
+
+            <div className="relative w-full sm:w-64">
+              <Search className="absolute left-3 top-2.5 w-3.5 h-3.5 text-slate-400 pointer-events-none" />
+              <input
+                type="text"
+                placeholder="Cari nama, ID, atau barcode..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                className="w-full pl-8 pr-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-hidden focus:border-blue-500"
+              />
+            </div>
+          </div>
+        </div>
+
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold uppercase tracking-wider">
+            <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold uppercase tracking-wider text-[11px]">
               <tr>
                 <th className="py-3 px-3 w-10 text-center">
                   <input
@@ -712,14 +732,14 @@ export const MasterBarangView: React.FC<MasterBarangViewProps> = ({
                     className="w-4 h-4 rounded text-blue-600 border-slate-300 focus:ring-blue-500 cursor-pointer"
                   />
                 </th>
-                <th className="py-3 px-3">No</th>
-                <th className="py-3 px-4">ID Barang</th>
-                <th className="py-3 px-4">Kode Barcode</th>
-                <th className="py-3 px-4">Nama Barang</th>
-                <th className="py-3 px-4 text-right">Stok Fisik Saat Ini</th>
-                <th className="py-3 px-4 text-center">Batas Minimum</th>
-                <th className="py-3 px-4 text-center">Status</th>
-                <th className="py-3 px-4 text-right">Aksi</th>
+                <th className="py-3 px-3 whitespace-nowrap">No</th>
+                <th className="py-3 px-4 whitespace-nowrap">ID Barang</th>
+                <th className="py-3 px-4 whitespace-nowrap">Kode Barcode</th>
+                <th className="py-3 px-4 min-w-[220px]">Nama Barang</th>
+                <th className="py-3 px-4 text-right whitespace-nowrap">Stok Fisik</th>
+                <th className="py-3 px-4 text-center whitespace-nowrap">Batas Min</th>
+                <th className="py-3 px-4 text-center whitespace-nowrap">Status</th>
+                <th className="py-3 px-4 text-right whitespace-nowrap">Aksi</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-slate-700">
@@ -749,11 +769,11 @@ export const MasterBarangView: React.FC<MasterBarangViewProps> = ({
                         className="w-4 h-4 rounded text-blue-600 border-slate-300 focus:ring-blue-500 cursor-pointer"
                       />
                     </td>
-                    <td className="py-3 px-3 text-slate-400 font-mono tabular-nums">
+                    <td className="py-3 px-3 text-slate-400 font-mono tabular-nums whitespace-nowrap">
                       {productPagination.startIndex + idx + 1}
                     </td>
-                    <td className="py-3 px-4 font-mono text-[11px] text-slate-500">{p.id}</td>
-                    <td className="py-3 px-4">
+                    <td className="py-3 px-4 font-mono text-[11px] text-slate-500 whitespace-nowrap">{p.id}</td>
+                    <td className="py-3 px-4 whitespace-nowrap">
                       {p.barcode ? (
                         <button
                           type="button"
@@ -790,7 +810,7 @@ export const MasterBarangView: React.FC<MasterBarangViewProps> = ({
                         </span>
                       )}
                     </td>
-                    <td className="py-2.5 px-4 text-right">
+                    <td className="py-2.5 px-4 text-right whitespace-nowrap">
                       {inlineQtyProductId === p.id ? (
                         <div className="inline-flex items-center justify-end gap-1">
                           <input
@@ -809,7 +829,7 @@ export const MasterBarangView: React.FC<MasterBarangViewProps> = ({
                                 setInlineQtyProductId(null);
                               }
                             }}
-                            className="w-24 px-2 py-1 text-right text-sm font-bold font-mono text-slate-900 bg-white border border-blue-500 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-blue-500/20"
+                            className="w-24 px-2 py-1 text-right text-sm font-bold font-mono tabular-nums text-slate-900 bg-white border border-blue-500 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-blue-500/20"
                           />
                           <button
                             type="button"
@@ -838,7 +858,7 @@ export const MasterBarangView: React.FC<MasterBarangViewProps> = ({
                         <button
                           type="button"
                           onClick={() => handleStartInlineQty(p)}
-                          className="group inline-flex items-center justify-end gap-1.5 px-2 py-1 rounded-lg font-bold text-slate-900 text-sm hover:bg-blue-50 hover:text-blue-700 transition-colors cursor-pointer"
+                          className="group inline-flex items-center justify-end gap-1.5 px-2 py-1 rounded-lg font-bold font-mono tabular-nums text-slate-900 text-sm hover:bg-blue-50 hover:text-blue-700 transition-colors cursor-pointer"
                           title="Klik untuk edit cepat qty stok fisik"
                         >
                           <span>{p.currentStock.toLocaleString()}</span>
@@ -846,13 +866,13 @@ export const MasterBarangView: React.FC<MasterBarangViewProps> = ({
                         </button>
                       )}
                     </td>
-                    <td className="py-3 px-4 text-center text-slate-500">
+                    <td className="py-3 px-4 text-center text-slate-500 font-mono tabular-nums whitespace-nowrap">
                       {p.minStock ? p.minStock.toLocaleString() : '-'}
                     </td>
-                    <td className="py-3 px-4 text-center">
+                    <td className="py-3 px-4 text-center whitespace-nowrap">
                       <button
                         onClick={() => handleToggleActive(p)}
-                        className={`px-2 py-0.5 rounded-full text-[11px] font-semibold border transition-all ${
+                        className={`px-2 py-0.5 rounded-md text-[11px] font-semibold border transition-colors cursor-pointer ${
                           p.isActive
                             ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'
                             : 'bg-slate-100 text-slate-500 border-slate-200 hover:bg-slate-200'

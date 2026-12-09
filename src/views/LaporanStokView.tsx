@@ -494,34 +494,37 @@ export const LaporanStokView: React.FC<LaporanStokViewProps> = ({
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       {/* Top Header */}
-      <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="bg-white px-5 py-4 rounded-2xl border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h2 className="text-xl font-bold text-slate-800">Laporan Stok Gudang</h2>
+          <h2 className="text-lg font-bold text-slate-900 tracking-tight">Laporan Stok Gudang</h2>
           <p className="text-xs text-slate-500 mt-0.5">
-            Laporan lengkap pergerakan persediaan: Saldo Awal + Masuk - Shopee - TikTok - Lainnya - Non-Penjualan = Stok Akhir
+            Rekap pergerakan persediaan: Saldo Awal + Masuk − Shopee − TikTok − Lainnya − Non-Penjualan = Stok Akhir.
           </p>
         </div>
         {activeTab !== 'ANALYTICS' && (
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <span className="hidden lg:inline-block text-xs text-slate-500 mr-2">
+              Periode: <strong className="font-semibold text-slate-800">{dateRange.label}</strong>
+            </span>
             <button
               onClick={handleExportExcel}
-              className="flex items-center gap-1.5 px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-semibold shadow-xs transition-all"
+              className="flex items-center gap-1.5 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer"
             >
               <Download className="w-3.5 h-3.5" />
               <span>Excel (.xlsx)</span>
             </button>
             <button
               onClick={handleExportCSV}
-              className="flex items-center gap-1.5 px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-semibold transition-all"
+              className="flex items-center gap-1.5 px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer"
             >
               <Download className="w-3.5 h-3.5" />
               <span>CSV</span>
             </button>
             <button
               onClick={handleExportPDF}
-              className="flex items-center gap-1.5 px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-semibold shadow-xs transition-all"
+              className="flex items-center gap-1.5 px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer"
             >
               <Printer className="w-3.5 h-3.5" />
               <span>Cetak PDF</span>
@@ -532,17 +535,17 @@ export const LaporanStokView: React.FC<LaporanStokViewProps> = ({
 
       {/* Period Filter Bar */}
       {activeTab !== 'ANALYTICS' && (
-        <div className="bg-white p-4 rounded-xl border border-slate-200 space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="bg-white px-5 py-3.5 rounded-2xl border border-slate-200 space-y-3">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
             <div className="flex items-center gap-2">
-              <Calendar className="w-4 h-4 text-blue-600" />
+              <Calendar className="w-4 h-4 text-blue-600 shrink-0" />
               <span className="text-xs font-semibold text-slate-700">Periode Laporan:</span>
             </div>
 
             <div className="flex flex-wrap items-center gap-1 bg-slate-100 p-1 rounded-xl text-xs">
               {[
                 { id: 'TODAY' as PeriodFilter, label: 'Harian (Hari Ini)' },
-                { id: 'THIS_WEEK' as PeriodFilter, label: 'Mingguan (Senin-Minggu)' },
+                { id: 'THIS_WEEK' as PeriodFilter, label: 'Mingguan (Sen-Min)' },
                 { id: 'THIS_MONTH' as PeriodFilter, label: 'Bulanan' },
                 { id: 'THIS_YEAR' as PeriodFilter, label: 'Tahunan' },
                 { id: 'CUSTOM' as PeriodFilter, label: 'Rentang Khusus' },
@@ -550,9 +553,9 @@ export const LaporanStokView: React.FC<LaporanStokViewProps> = ({
                 <button
                   key={tab.id}
                   onClick={() => setPeriod(tab.id)}
-                  className={`px-3 py-1.5 rounded-lg font-medium transition-all ${
+                  className={`px-3 py-1.5 rounded-lg font-medium transition-all whitespace-nowrap cursor-pointer ${
                     period === tab.id
-                      ? 'bg-white text-blue-700 shadow-xs font-bold'
+                      ? 'bg-white text-blue-700 shadow-2xs font-bold'
                       : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
@@ -563,116 +566,92 @@ export const LaporanStokView: React.FC<LaporanStokViewProps> = ({
           </div>
 
           {period === 'CUSTOM' && (
-            <div className="flex items-center gap-3 pt-2 border-t border-slate-100 text-xs">
+            <div className="flex flex-wrap items-center gap-3 pt-2.5 border-t border-slate-100 text-xs">
               <span className="font-medium text-slate-600">Dari Tanggal:</span>
               <input
                 type="date"
                 value={customStart}
                 onChange={(e) => setCustomStart(e.target.value)}
-                className="px-2.5 py-1.5 bg-slate-50 border border-slate-300 rounded-lg text-slate-800"
+                className="px-3 py-1.5 bg-slate-50 border border-slate-300 rounded-xl font-mono text-slate-800 focus:bg-white focus:outline-hidden focus:border-blue-500"
               />
               <span className="text-slate-400">s/d</span>
               <input
                 type="date"
                 value={customEnd}
                 onChange={(e) => setCustomEnd(e.target.value)}
-                className="px-2.5 py-1.5 bg-slate-50 border border-slate-300 rounded-lg text-slate-800"
+                className="px-3 py-1.5 bg-slate-50 border border-slate-300 rounded-xl font-mono text-slate-800 focus:bg-white focus:outline-hidden focus:border-blue-500"
               />
             </div>
           )}
         </div>
       )}
 
-      {/* Tabs: Ringkasan Per Barang vs Detail Transaksi vs Riwayat Upload */}
-      <div className="flex items-center justify-between border-b border-slate-200">
-        <div className="flex items-center gap-4 text-xs font-bold overflow-x-auto">
-          <button
-            onClick={() => setActiveTab('SUMMARY')}
-            className={`pb-3 border-b-2 transition-all whitespace-nowrap ${
-              activeTab === 'SUMMARY'
-                ? 'border-blue-600 text-blue-600'
-                : 'border-transparent text-slate-500 hover:text-slate-800'
-            }`}
-          >
-            Ringkasan Posisi Stok (Per Barang)
-          </button>
-          <button
-            onClick={() => setActiveTab('DETAIL')}
-            className={`pb-3 border-b-2 transition-all whitespace-nowrap ${
-              activeTab === 'DETAIL'
-                ? 'border-blue-600 text-blue-600'
-                : 'border-transparent text-slate-500 hover:text-slate-800'
-            }`}
-          >
-            Audit Detail Seluruh Transaksi ({periodDetailTransactions.length})
-          </button>
-          <button
-            onClick={() => setActiveTab('BATCHES')}
-            className={`pb-3 border-b-2 transition-all whitespace-nowrap flex items-center gap-1.5 ${
-              activeTab === 'BATCHES'
-                ? 'border-blue-600 text-blue-600'
-                : 'border-transparent text-slate-500 hover:text-slate-800'
-            }`}
-          >
-            <FileSpreadsheet className="w-3.5 h-3.5" />
-            <span>Riwayat File Upload ({batches.length})</span>
-          </button>
-          <button
-            onClick={() => setActiveTab('ANALYTICS')}
-            className={`pb-3 border-b-2 transition-all whitespace-nowrap flex items-center gap-1.5 ${
-              activeTab === 'ANALYTICS'
-                ? 'border-blue-600 text-blue-600'
-                : 'border-transparent text-slate-500 hover:text-slate-800'
-            }`}
-          >
-            <TrendingUp className="w-3.5 h-3.5" />
-            <span>Analitik Fast/Slow Moving & Prediksi Habis</span>
-          </button>
-        </div>
-
-        {activeTab === 'DETAIL' && (
-          <div className="flex items-center gap-2 pb-2">
-            <Filter className="w-3.5 h-3.5 text-slate-400" />
-            <select
-              value={marketplaceFilter}
-              onChange={(e) => setMarketplaceFilter(e.target.value)}
-              className="px-2.5 py-1 text-xs bg-white border border-slate-200 rounded-lg text-slate-700"
-            >
-              <option value="ALL">Semua Jenis Transaksi</option>
-              <option value="RETUR">Khusus Retur Penjualan (Kembali)</option>
-              <option value="MASUK">Penerimaan Reguler Vendor</option>
-              <option value="SHOPEE">Hanya Penjualan Shopee</option>
-              <option value="TIKTOK">Hanya Penjualan TikTok Shop</option>
-              <option value="PENJUALAN_LAIN">Penjualan Lainnya</option>
-              <option value="NON_PENJUALAN">Non-Penjualan</option>
-            </select>
-          </div>
-        )}
+      {/* Tabs Navigation */}
+      <div className="border-b border-slate-200 flex items-center gap-6 text-xs font-bold overflow-x-auto px-1">
+        <button
+          onClick={() => setActiveTab('SUMMARY')}
+          className={`pb-3 border-b-2 transition-all whitespace-nowrap cursor-pointer ${
+            activeTab === 'SUMMARY'
+              ? 'border-blue-600 text-blue-600'
+              : 'border-transparent text-slate-500 hover:text-slate-800'
+          }`}
+        >
+          Ringkasan Posisi Stok (Per Barang)
+        </button>
+        <button
+          onClick={() => setActiveTab('DETAIL')}
+          className={`pb-3 border-b-2 transition-all whitespace-nowrap cursor-pointer ${
+            activeTab === 'DETAIL'
+              ? 'border-blue-600 text-blue-600'
+              : 'border-transparent text-slate-500 hover:text-slate-800'
+          }`}
+        >
+          Audit Detail Transaksi ({periodDetailTransactions.length})
+        </button>
+        <button
+          onClick={() => setActiveTab('BATCHES')}
+          className={`pb-3 border-b-2 transition-all whitespace-nowrap flex items-center gap-1.5 cursor-pointer ${
+            activeTab === 'BATCHES'
+              ? 'border-blue-600 text-blue-600'
+              : 'border-transparent text-slate-500 hover:text-slate-800'
+          }`}
+        >
+          <FileSpreadsheet className="w-3.5 h-3.5" />
+          <span>Riwayat File Upload ({batches.length})</span>
+        </button>
+        <button
+          onClick={() => setActiveTab('ANALYTICS')}
+          className={`pb-3 border-b-2 transition-all whitespace-nowrap flex items-center gap-1.5 cursor-pointer ${
+            activeTab === 'ANALYTICS'
+              ? 'border-blue-600 text-blue-600'
+              : 'border-transparent text-slate-500 hover:text-slate-800'
+          }`}
+        >
+          <TrendingUp className="w-3.5 h-3.5" />
+          <span>Analitik Fast/Slow Moving &amp; Prediksi Habis</span>
+        </button>
       </div>
-
-      {/* Search Input (for Summary, Detail, Batches) */}
-      {activeTab !== 'ANALYTICS' && (
-        <div className="relative w-full sm:w-80">
-          <Search className="absolute left-3 top-2.5 w-4 h-4 text-slate-400" />
-          <input
-            type="text"
-            placeholder="Cari nama barang..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="w-full pl-9 pr-3 py-2 text-xs bg-white border border-slate-200 rounded-xl focus:outline-hidden"
-          />
-        </div>
-      )}
 
       {/* TAB 1: SUMMARY REPORT TABLE */}
       {activeTab === 'SUMMARY' && (
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
-          <div className="px-4 py-2.5 border-b border-slate-100 bg-slate-50/50 flex items-center justify-between gap-2 text-[11px] text-slate-500">
-            <div className="flex items-center gap-1.5">
-              <Info className="w-3.5 h-3.5 text-blue-500 shrink-0" />
+        <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+          <div className="p-4 sm:p-5 border-b border-slate-200 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <div className="flex items-start sm:items-center gap-2 text-xs text-slate-500">
+              <Info className="w-4 h-4 text-blue-500 shrink-0 mt-0.5 sm:mt-0" />
               <span>
-                Arahkan kursor ke angka mutasi untuk pratinjau cepat, atau <strong>klik angka</strong> untuk melihat detail transaksi dan membuka menu terkait.
+                Arahkan kursor ke angka mutasi untuk pratinjau cepat, atau <strong className="text-slate-700">klik angka</strong> untuk rincian transaksi.
               </span>
+            </div>
+
+            <div className="relative w-full lg:w-64 shrink-0">
+              <Search className="absolute left-3 top-2.5 w-3.5 h-3.5 text-slate-400 pointer-events-none" />
+              <input
+                type="text"
+                placeholder="Cari nama barang..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                className="w-full pl-8 pr-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-hidden focus:border-blue-500"
+              />
             </div>
           </div>
 
@@ -683,17 +662,17 @@ export const LaporanStokView: React.FC<LaporanStokViewProps> = ({
             }}
           >
             <table className="w-full text-left text-xs">
-              <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold uppercase tracking-wider">
+              <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold uppercase tracking-wider text-[11px]">
                 <tr>
-                  <th className="py-3 px-3">No</th>
-                  <th className="py-3 px-4">Nama Barang</th>
-                  <th className="py-3 px-3 text-right bg-slate-100/60">Stok Awal</th>
-                  <th className="py-3 px-3 text-right text-emerald-700 bg-emerald-50/40">Masuk</th>
-                  <th className="py-3 px-3 text-right text-orange-700 bg-orange-50/40">Shopee</th>
-                  <th className="py-3 px-3 text-right text-slate-900 bg-slate-100/40">TikTok</th>
-                  <th className="py-3 px-3 text-right text-blue-700 bg-blue-50/40">Lainnya</th>
-                  <th className="py-3 px-3 text-right text-purple-700 bg-purple-50/40">Non-Penjualan</th>
-                  <th className="py-3 px-4 text-right bg-blue-50/80 font-bold text-blue-900">
+                  <th className="py-3 px-3 whitespace-nowrap">No</th>
+                  <th className="py-3 px-4 min-w-[220px]">Nama Barang</th>
+                  <th className="py-3 px-3 text-right bg-slate-100/60 whitespace-nowrap">Stok Awal</th>
+                  <th className="py-3 px-3 text-right text-emerald-700 bg-emerald-50/40 whitespace-nowrap">Masuk</th>
+                  <th className="py-3 px-3 text-right text-orange-700 bg-orange-50/40 whitespace-nowrap">Shopee</th>
+                  <th className="py-3 px-3 text-right text-slate-900 bg-slate-100/40 whitespace-nowrap">TikTok</th>
+                  <th className="py-3 px-3 text-right text-blue-700 bg-blue-50/40 whitespace-nowrap">Lainnya</th>
+                  <th className="py-3 px-3 text-right text-purple-700 bg-purple-50/40 whitespace-nowrap">Non-Penjualan</th>
+                  <th className="py-3 px-4 text-right bg-blue-50/80 font-bold text-blue-900 whitespace-nowrap">
                     Stok Akhir
                   </th>
                 </tr>
@@ -848,20 +827,60 @@ export const LaporanStokView: React.FC<LaporanStokViewProps> = ({
 
       {/* TAB 2: DETAILED AUDIT TRANSACTIONS */}
       {activeTab === 'DETAIL' && (
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+        <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+          <div className="p-4 sm:p-5 border-b border-slate-200 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <div className="flex items-center gap-2 text-sm">
+              <h3 className="font-bold text-slate-900">Audit Detail Seluruh Transaksi</h3>
+              <span className="text-xs text-slate-400" aria-hidden="true">·</span>
+              <span className="text-xs font-medium text-slate-500 tabular-nums">
+                {periodDetailTransactions.length} transaksi
+              </span>
+            </div>
+
+            <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 w-full lg:w-auto">
+              <div className="flex items-center gap-2">
+                <Filter className="w-3.5 h-3.5 text-slate-400 shrink-0 hidden sm:block" />
+                <select
+                  value={marketplaceFilter}
+                  onChange={(e) => setMarketplaceFilter(e.target.value)}
+                  className="w-full sm:w-auto px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl text-slate-700 font-medium focus:bg-white focus:outline-hidden focus:border-blue-500"
+                >
+                  <option value="ALL">Semua Jenis Transaksi</option>
+                  <option value="RETUR">Khusus Retur Penjualan (Kembali)</option>
+                  <option value="MASUK">Penerimaan Reguler Vendor</option>
+                  <option value="SHOPEE">Hanya Penjualan Shopee</option>
+                  <option value="TIKTOK">Hanya Penjualan TikTok Shop</option>
+                  <option value="PENJUALAN_LAIN">Penjualan Lainnya</option>
+                  <option value="NON_PENJUALAN">Non-Penjualan</option>
+                </select>
+              </div>
+
+              <div className="relative w-full sm:w-64">
+                <Search className="absolute left-3 top-2.5 w-3.5 h-3.5 text-slate-400 pointer-events-none" />
+                <input
+                  type="text"
+                  placeholder="Cari barang, ref, atau SO..."
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  className="w-full pl-8 pr-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-hidden focus:border-blue-500"
+                />
+              </div>
+            </div>
+          </div>
+
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold uppercase tracking-wider">
+              <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold uppercase tracking-wider text-[11px]">
                 <tr>
-                  <th className="py-3 px-3">Tanggal</th>
-                  <th className="py-3 px-3">Jenis Transaksi</th>
-                  <th className="py-3 px-3">Sumber / Platform</th>
-                  <th className="py-3 px-4">Nama Barang</th>
-                  <th className="py-3 px-3 text-right">Qty Masuk</th>
-                  <th className="py-3 px-3 text-right">Qty Keluar</th>
-                  <th className="py-3 px-3 text-right">Saldo Sesudah</th>
-                  <th className="py-3 px-3">No Ref / SO / Batch</th>
-                  <th className="py-3 px-3">Catatan</th>
+                  <th className="py-3 px-4 whitespace-nowrap">Tanggal</th>
+                  <th className="py-3 px-3 whitespace-nowrap">Jenis Transaksi</th>
+                  <th className="py-3 px-3 whitespace-nowrap">Sumber / Platform</th>
+                  <th className="py-3 px-4 min-w-[220px]">Nama Barang</th>
+                  <th className="py-3 px-3 text-right whitespace-nowrap">Qty Masuk</th>
+                  <th className="py-3 px-3 text-right whitespace-nowrap">Qty Keluar</th>
+                  <th className="py-3 px-3 text-right whitespace-nowrap">Saldo Sesudah</th>
+                  <th className="py-3 px-3 whitespace-nowrap">No Ref / SO / Batch</th>
+                  <th className="py-3 px-4 min-w-[160px]">Catatan</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-slate-700">
@@ -874,38 +893,38 @@ export const LaporanStokView: React.FC<LaporanStokViewProps> = ({
                 ) : (
                   detailPagination.paginatedItems.map((tx) => (
                     <tr key={tx.id} className="hover:bg-slate-50/70">
-                      <td className="py-2.5 px-3 whitespace-nowrap font-mono text-[11px] text-slate-600">
+                      <td className="py-3 px-4 whitespace-nowrap font-mono tabular-nums text-[11px] text-slate-600">
                         {formatWIBDateDisplay(tx.date)}
                       </td>
-                      <td className="py-2.5 px-3 whitespace-nowrap font-semibold">
+                      <td className="py-3 px-3 whitespace-nowrap font-semibold">
                         <span
-                          className={`text-[10px] px-2 py-0.5 rounded-md font-bold ${
+                          className={`inline-block text-[10px] px-2 py-0.5 rounded-md font-bold ${
                             tx.type === 'RETUR'
-                              ? 'bg-blue-100 text-blue-800 border border-blue-200'
+                              ? 'bg-blue-50 text-blue-700 border border-blue-200'
                               : tx.type === 'MASUK'
-                              ? 'bg-emerald-100 text-emerald-800'
+                              ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
                               : tx.type.startsWith('KELUAR')
-                              ? 'bg-amber-100 text-amber-800'
+                              ? 'bg-amber-50 text-amber-700 border border-amber-200'
                               : 'bg-slate-100 text-slate-700'
                           }`}
                         >
                           {tx.type === 'RETUR' ? 'RETUR KONSUMEN' : tx.type}
                         </span>
                       </td>
-                      <td className="py-2.5 px-3 whitespace-nowrap">
+                      <td className="py-3 px-3 whitespace-nowrap">
                         <span className="font-bold text-slate-800">{tx.source}</span>
                       </td>
-                      <td className="py-2.5 px-4 font-semibold text-slate-900">{tx.productName}</td>
-                      <td className="py-2.5 px-3 text-right font-bold text-emerald-600">
-                        {tx.direction === 'IN' ? `+${tx.qty}` : '-'}
+                      <td className="py-3 px-4 font-semibold text-slate-900">{tx.productName}</td>
+                      <td className="py-3 px-3 text-right font-mono tabular-nums font-bold text-emerald-600 whitespace-nowrap">
+                        {tx.direction === 'IN' ? `+${tx.qty.toLocaleString()}` : '-'}
                       </td>
-                      <td className="py-2.5 px-3 text-right font-bold text-rose-600">
-                        {tx.direction === 'OUT' ? `-${tx.qty}` : '-'}
+                      <td className="py-3 px-3 text-right font-mono tabular-nums font-bold text-rose-600 whitespace-nowrap">
+                        {tx.direction === 'OUT' ? `-${tx.qty.toLocaleString()}` : '-'}
                       </td>
-                      <td className="py-2.5 px-3 text-right font-mono font-bold text-slate-900">
+                      <td className="py-3 px-3 text-right font-mono tabular-nums font-bold text-slate-900 whitespace-nowrap">
                         {tx.balanceAfter.toLocaleString()}
                       </td>
-                      <td className="py-2.5 px-3 font-mono text-[11px] text-slate-600">
+                      <td className="py-3 px-3 font-mono text-[11px] text-slate-600 whitespace-nowrap">
                         {tx.batchId ? (
                           <button
                             type="button"
@@ -942,7 +961,7 @@ export const LaporanStokView: React.FC<LaporanStokViewProps> = ({
                           tx.referenceNo || '-'
                         )}
                       </td>
-                      <td className="py-2.5 px-3 text-slate-500 text-[11px] max-w-xs truncate">
+                      <td className="py-3 px-4 text-slate-500 text-[11px] max-w-xs truncate">
                         {tx.notes || '-'}
                       </td>
                     </tr>
@@ -967,34 +986,46 @@ export const LaporanStokView: React.FC<LaporanStokViewProps> = ({
 
       {/* TAB 3: RIWAYAT FILE UPLOAD (ALL BATCHES) */}
       {activeTab === 'BATCHES' && (
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
-          <div className="p-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+          <div className="p-4 sm:p-5 border-b border-slate-200 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
             <div>
-              <h3 className="text-sm font-bold text-slate-800">
-                Semua Riwayat File Upload & Batch Import
-              </h3>
-              <p className="text-[11px] text-slate-500">
-                Klik pada Batch ID atau tombol &quot;Lihat Data&quot; untuk mengecek rincian pesanan dan barang yang terpotong
+              <div className="flex items-center gap-2 text-sm">
+                <h3 className="font-bold text-slate-900">Semua Riwayat File Upload &amp; Batch Import</h3>
+                <span className="text-xs text-slate-400" aria-hidden="true">·</span>
+                <span className="text-xs font-medium text-slate-500 tabular-nums">
+                  {filteredBatches.length} batch
+                </span>
+              </div>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Klik pada Batch ID atau tombol &quot;Lihat&quot; untuk mengecek rincian pesanan dan barang yang terpotong.
               </p>
             </div>
-            <span className="text-xs text-slate-500 font-medium">
-              Total {batches.length} batch tersimpan
-            </span>
+
+            <div className="relative w-full lg:w-64 shrink-0">
+              <Search className="absolute left-3 top-2.5 w-3.5 h-3.5 text-slate-400 pointer-events-none" />
+              <input
+                type="text"
+                placeholder="Cari file atau batch..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                className="w-full pl-8 pr-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-hidden focus:border-blue-500"
+              />
+            </div>
           </div>
 
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold uppercase tracking-wider">
+              <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold uppercase tracking-wider text-[11px]">
                 <tr>
-                  <th className="py-2.5 px-3">Batch ID</th>
-                  <th className="py-2.5 px-3">Platform</th>
-                  <th className="py-2.5 px-3">Tanggal Transaksi</th>
-                  <th className="py-2.5 px-3">Waktu Import</th>
-                  <th className="py-2.5 px-3">Nama File</th>
-                  <th className="py-2.5 px-3 text-center">Jumlah Baris</th>
-                  <th className="py-2.5 px-3 text-right">Total Qty Dipotong</th>
-                  <th className="py-2.5 px-3">Pengguna</th>
-                  <th className="py-2.5 px-3 text-center">Aksi</th>
+                  <th className="py-3 px-4 whitespace-nowrap">Batch ID</th>
+                  <th className="py-3 px-3 whitespace-nowrap">Platform</th>
+                  <th className="py-3 px-3 whitespace-nowrap">Tanggal Transaksi</th>
+                  <th className="py-3 px-3 whitespace-nowrap">Waktu Import</th>
+                  <th className="py-3 px-3 min-w-[180px]">Nama File</th>
+                  <th className="py-3 px-3 text-center whitespace-nowrap">Jumlah Baris</th>
+                  <th className="py-3 px-3 text-right whitespace-nowrap">Total Qty Dipotong</th>
+                  <th className="py-3 px-3 whitespace-nowrap">Pengguna</th>
+                  <th className="py-3 px-4 text-right whitespace-nowrap">Aksi</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-slate-700">
@@ -1007,7 +1038,7 @@ export const LaporanStokView: React.FC<LaporanStokViewProps> = ({
                 ) : (
                   batchesPagination.paginatedItems.map((b) => (
                       <tr key={b.id} className="hover:bg-slate-50/70 transition-colors">
-                        <td className="py-2.5 px-3">
+                        <td className="py-3 px-4 whitespace-nowrap">
                           <button
                             type="button"
                             onClick={() => setSelectedBatchForDetail(b)}
@@ -1018,47 +1049,47 @@ export const LaporanStokView: React.FC<LaporanStokViewProps> = ({
                             <span>{b.id}</span>
                           </button>
                         </td>
-                        <td className="py-2.5 px-3 whitespace-nowrap">
+                        <td className="py-3 px-3 whitespace-nowrap">
                           <span
-                            className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                            className={`inline-block px-2 py-0.5 rounded-md text-[10px] font-bold ${
                               b.platform === 'SHOPEE'
-                                ? 'bg-orange-100 text-orange-800'
+                                ? 'bg-orange-50 text-orange-700 border border-orange-200'
                                 : b.platform === 'TIKTOK'
-                                ? 'bg-purple-100 text-purple-800'
-                                : 'bg-blue-100 text-blue-800'
+                                ? 'bg-slate-100 text-slate-800 border border-slate-300'
+                                : 'bg-blue-50 text-blue-700 border border-blue-200'
                             }`}
                           >
                             {b.platform}
                           </span>
                         </td>
-                        <td className="py-2.5 px-3 font-mono text-[11px]">
+                        <td className="py-3 px-3 font-mono tabular-nums text-[11px] whitespace-nowrap">
                           {formatWIBDateDisplay(b.transactionDate)}
                         </td>
-                        <td className="py-2.5 px-3 text-slate-500">
+                        <td className="py-3 px-3 text-slate-500 font-mono tabular-nums text-[11px] whitespace-nowrap">
                           {formatWIBDateTimeDisplay(b.importedAt)}
                         </td>
                         <td
-                          className="py-2.5 px-3 font-medium text-slate-800 max-w-[180px] truncate"
+                          className="py-3 px-3 font-medium text-slate-800 max-w-[220px] truncate"
                           title={b.fileName}
                         >
                           {b.fileName}
                         </td>
-                        <td className="py-2.5 px-3 text-center text-slate-600">{b.itemCount} item</td>
-                        <td className="py-2.5 px-3 text-right font-bold text-rose-600">
+                        <td className="py-3 px-3 text-center text-slate-600 font-mono tabular-nums whitespace-nowrap">{b.itemCount} item</td>
+                        <td className="py-3 px-3 text-right font-bold font-mono tabular-nums text-rose-600 whitespace-nowrap">
                           -{b.totalQty.toLocaleString()}
                         </td>
                         <td
-                          className="py-2.5 px-3 text-slate-500 max-w-[150px] truncate"
+                          className="py-3 px-3 text-slate-500 max-w-[150px] truncate"
                           title={b.createdBy}
                         >
                           {b.createdBy}
                         </td>
-                        <td className="py-2.5 px-3 text-center whitespace-nowrap">
-                          <div className="flex items-center justify-center gap-1.5">
+                        <td className="py-3 px-4 text-right whitespace-nowrap">
+                          <div className="inline-flex items-center justify-end gap-1.5">
                             <button
                               type="button"
                               onClick={() => setSelectedBatchForDetail(b)}
-                              className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 rounded-lg transition-colors touch-manipulation cursor-pointer"
+                              className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 rounded-lg transition-colors touch-manipulation cursor-pointer"
                               title="Lihat rincian data dan cek ulang pesanan"
                             >
                               <Eye className="w-3.5 h-3.5 text-blue-600" />
@@ -1067,7 +1098,7 @@ export const LaporanStokView: React.FC<LaporanStokViewProps> = ({
                             <button
                               type="button"
                               onClick={() => setBatchToEdit(b)}
-                              className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold text-amber-700 bg-amber-50 hover:bg-amber-100 border border-amber-200 rounded-lg transition-colors touch-manipulation cursor-pointer"
+                              className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-amber-700 bg-amber-50 hover:bg-amber-100 rounded-lg transition-colors touch-manipulation cursor-pointer"
                               title="Edit tanggal transaksi, nama file, atau item dalam batch ini"
                             >
                               <Edit3 className="w-3.5 h-3.5 text-amber-600" />

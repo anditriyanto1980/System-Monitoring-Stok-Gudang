@@ -184,26 +184,40 @@ export const StokTerkiniView: React.FC<StokTerkiniViewProps> = ({
   const ledgerPagination = usePagination(kartuStokLedger, 20);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       {/* Top Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
+      <div className="bg-white px-5 py-4 rounded-2xl border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h2 className="text-xl font-bold text-slate-800">Data Stok Terkini</h2>
+          <h2 className="text-lg font-bold text-slate-900 tracking-tight">Data Stok Terkini</h2>
           <p className="text-xs text-slate-500 mt-0.5">
-            Monitoring fisik kuantitas barang secara real-time dan kartu stok pergerakan persediaan
+            Monitoring kuantitas fisik barang secara real-time dan kartu stok pergerakan persediaan.
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-3 shrink-0">
+          <div className="hidden lg:flex items-center gap-2 text-xs text-slate-500 tabular-nums mr-1">
+            <span>
+              <strong className="font-semibold text-emerald-700">{stockCounts.inStock}</strong> tersedia
+            </span>
+            <span aria-hidden="true">·</span>
+            <span>
+              <strong className="font-semibold text-amber-600">{stockCounts.low}</strong> menipis
+            </span>
+            <span aria-hidden="true">·</span>
+            <span>
+              <strong className="font-semibold text-rose-600">{stockCounts.empty}</strong> habis
+            </span>
+          </div>
+
           <button
             onClick={() => handleExportStock('xlsx')}
-            className="flex items-center gap-1.5 px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-semibold shadow-xs transition-all"
+            className="flex items-center gap-1.5 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer"
           >
             <Download className="w-3.5 h-3.5" />
             <span>Export Excel</span>
           </button>
           <button
             onClick={() => handleExportStock('csv')}
-            className="flex items-center gap-1.5 px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-semibold transition-all"
+            className="flex items-center gap-1.5 px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer"
           >
             <Download className="w-3.5 h-3.5" />
             <span>Export CSV</span>
@@ -211,51 +225,9 @@ export const StokTerkiniView: React.FC<StokTerkiniViewProps> = ({
         </div>
       </div>
 
-      {/* Filters and Sorting */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-white p-4 rounded-xl border border-slate-200">
-        <div className="relative">
-          <Search className="absolute left-3 top-2.5 w-4 h-4 text-slate-400" />
-          <input
-            type="text"
-            placeholder="Cari nama barang..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="w-full pl-9 pr-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-hidden focus:border-blue-500"
-          />
-        </div>
-
-        <div className="flex items-center gap-2">
-          <Filter className="w-4 h-4 text-slate-400 shrink-0" />
-          <select
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value as StockStatusFilter)}
-            className="w-full text-xs bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 focus:outline-hidden text-slate-700 font-medium"
-          >
-            <option value="IN_STOCK">Stok Tersedia (&gt; 0) — {stockCounts.inStock} barang</option>
-            <option value="AVAILABLE">Tersedia Aman — {stockCounts.available} barang</option>
-            <option value="LOW">Stok Menipis (Batas Min) — {stockCounts.low} barang</option>
-            <option value="EMPTY">Stok Habis (0) — {stockCounts.empty} barang</option>
-            <option value="ALL">Semua Kondisi (Termasuk Stok 0) — {stockCounts.total} barang</option>
-          </select>
-        </div>
-
-        <div>
-          <select
-            value={sortBy}
-            onChange={(e: any) => setSortBy(e.target.value)}
-            className="w-full text-xs bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 focus:outline-hidden text-slate-700"
-          >
-            <option value="NAME_ASC">Urutkan: Nama Barang (A - Z)</option>
-            <option value="NAME_DESC">Urutkan: Nama Barang (Z - A)</option>
-            <option value="STOCK_DESC">Urutkan: Stok Tertinggi</option>
-            <option value="STOCK_ASC">Urutkan: Stok Terendah</option>
-          </select>
-        </div>
-      </div>
-
-      {/* Out-of-Stock Reminder Banner (always reminds when empty items exist) */}
+      {/* Out-of-Stock Reminder Banner */}
       {stockCounts.empty > 0 && (
-        <div className="bg-rose-50/80 border border-rose-200 rounded-xl px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+        <div className="bg-rose-50/80 border border-rose-200 rounded-2xl px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
           <div className="flex items-start sm:items-center gap-2.5 text-rose-900">
             <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5 sm:mt-0" />
             <p className="leading-relaxed">
@@ -310,19 +282,68 @@ export const StokTerkiniView: React.FC<StokTerkiniViewProps> = ({
         </div>
       )}
 
-      {/* Stock Table */}
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+      {/* Stock Table with Unified Toolbar */}
+      <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+        <div className="p-4 sm:p-5 border-b border-slate-200 flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+          <div className="flex items-center gap-2 text-sm">
+            <h3 className="font-bold text-slate-900">Posisi Saldo Stok Gudang</h3>
+            <span className="text-xs text-slate-400" aria-hidden="true">·</span>
+            <span className="text-xs font-medium text-slate-500 tabular-nums">
+              {processedProducts.length} barang
+            </span>
+          </div>
+
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 w-full xl:w-auto">
+            <div className="flex items-center gap-2">
+              <Filter className="w-3.5 h-3.5 text-slate-400 shrink-0 hidden sm:block" />
+              <select
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value as StockStatusFilter)}
+                className="w-full sm:w-auto text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 focus:bg-white focus:outline-hidden focus:border-blue-500 text-slate-700 font-medium"
+              >
+                <option value="IN_STOCK">Stok Tersedia (&gt; 0) — {stockCounts.inStock} barang</option>
+                <option value="AVAILABLE">Tersedia Aman — {stockCounts.available} barang</option>
+                <option value="LOW">Stok Menipis — {stockCounts.low} barang</option>
+                <option value="EMPTY">Stok Habis (0) — {stockCounts.empty} barang</option>
+                <option value="ALL">Semua Kondisi — {stockCounts.total} barang</option>
+              </select>
+            </div>
+
+            <select
+              value={sortBy}
+              onChange={(e: any) => setSortBy(e.target.value)}
+              className="w-full sm:w-auto text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 focus:bg-white focus:outline-hidden focus:border-blue-500 text-slate-700"
+            >
+              <option value="NAME_ASC">Urutkan: Nama (A - Z)</option>
+              <option value="NAME_DESC">Urutkan: Nama (Z - A)</option>
+              <option value="STOCK_DESC">Urutkan: Stok Tertinggi</option>
+              <option value="STOCK_ASC">Urutkan: Stok Terendah</option>
+            </select>
+
+            <div className="relative w-full sm:w-60">
+              <Search className="absolute left-3 top-2.5 w-3.5 h-3.5 text-slate-400 pointer-events-none" />
+              <input
+                type="text"
+                placeholder="Cari nama atau ID barang..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                className="w-full pl-8 pr-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-hidden focus:border-blue-500"
+              />
+            </div>
+          </div>
+        </div>
+
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold uppercase tracking-wider">
+            <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold uppercase tracking-wider text-[11px]">
               <tr>
-                <th className="py-3 px-4">No</th>
-                <th className="py-3 px-4">ID Barang</th>
-                <th className="py-3 px-4">Nama Barang</th>
-                <th className="py-3 px-4 text-right">Stok Fisik Saat Ini</th>
-                <th className="py-3 px-4 text-center">Batas Minimum</th>
-                <th className="py-3 px-4 text-center">Status</th>
-                <th className="py-3 px-4 text-right">Kartu Stok</th>
+                <th className="py-3 px-4 whitespace-nowrap">No</th>
+                <th className="py-3 px-4 whitespace-nowrap">ID Barang</th>
+                <th className="py-3 px-4 min-w-[220px]">Nama Barang</th>
+                <th className="py-3 px-4 text-right whitespace-nowrap">Stok Fisik Saat Ini</th>
+                <th className="py-3 px-4 text-center whitespace-nowrap">Batas Min</th>
+                <th className="py-3 px-4 text-center whitespace-nowrap">Status</th>
+                <th className="py-3 px-4 text-right whitespace-nowrap">Kartu Stok</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-slate-700">
@@ -348,19 +369,19 @@ export const StokTerkiniView: React.FC<StokTerkiniViewProps> = ({
 
                   return (
                     <tr key={p.id} className="hover:bg-slate-50/80 transition-colors">
-                      <td className="py-3 px-4 text-slate-400 font-mono tabular-nums">
+                      <td className="py-3 px-4 text-slate-400 font-mono tabular-nums whitespace-nowrap">
                         {stockPagination.startIndex + idx + 1}
                       </td>
-                      <td className="py-3 px-4 font-mono text-[11px] text-slate-500">{p.id}</td>
+                      <td className="py-3 px-4 font-mono text-[11px] text-slate-500 whitespace-nowrap">{p.id}</td>
                       <td className="py-3 px-4 font-semibold text-slate-900">{p.name}</td>
-                      <td className="py-3 px-4 text-right font-extrabold text-slate-900 text-sm font-mono tabular-nums">
+                      <td className="py-3 px-4 text-right font-extrabold text-slate-900 text-sm font-mono tabular-nums whitespace-nowrap">
                         {p.currentStock.toLocaleString()}
                       </td>
-                      <td className="py-3 px-4 text-center text-slate-500 font-mono tabular-nums">
+                      <td className="py-3 px-4 text-center text-slate-500 font-mono tabular-nums whitespace-nowrap">
                         {p.minStock ? p.minStock.toLocaleString() : '-'}
                       </td>
-                      <td className="py-3 px-4 text-center">
-                        <span className={`inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${statusBg}`}>
+                      <td className="py-3 px-4 text-center whitespace-nowrap">
+                        <span className={`inline-block px-2 py-0.5 rounded-md text-[11px] font-bold border ${statusBg}`}>
                           {statusLabel}
                         </span>
                       </td>
@@ -501,13 +522,13 @@ export const StokTerkiniView: React.FC<StokTerkiniViewProps> = ({
                             </span>
                           )}
                         </td>
-                        <td className="py-2.5 px-3 text-right font-bold text-emerald-600">
+                        <td className="py-2.5 px-3 text-right font-bold font-mono tabular-nums text-emerald-600">
                           {row.qtyIn !== '-' ? `+${row.qtyIn}` : '-'}
                         </td>
-                        <td className="py-2.5 px-3 text-right font-bold text-rose-600">
+                        <td className="py-2.5 px-3 text-right font-bold font-mono tabular-nums text-rose-600">
                           {row.qtyOut !== '-' ? `-${row.qtyOut}` : '-'}
                         </td>
-                        <td className="py-2.5 px-3 text-right font-bold text-slate-900 bg-slate-50/50">
+                        <td className="py-2.5 px-3 text-right font-bold font-mono tabular-nums text-slate-900 bg-slate-50/50">
                           {row.balanceAfter.toLocaleString()}
                         </td>
                         <td className="py-2.5 px-3 font-mono text-[11px] text-slate-500">
