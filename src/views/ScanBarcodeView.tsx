@@ -1,31 +1,13 @@
-import React, { useState, useMemo, useRef, useEffect, useCallback } from 'react';
+import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { Product, StockTransaction } from '../types/inventory';
 import {
-  BarcodeScanMode,
-  assignProductBarcode,
-  generateId,
-  normalizeBarcode,
-  recordBarcodeScanTransaction,
-} from '../services/inventoryService';
-import {
-  RemoteScanSession,
-  PHONE_CONNECTED_SIGNAL,
-  createRemoteScanSession,
-  updateRemoteScanSession,
-  closeRemoteScanSession,
-  subscribeIncomingRemoteScans,
-} from '../services/remoteScannerService';
-import { getTodayWIB, formatWIBDateDisplay, formatWIBTimeDisplay } from '../utils/dateUtils';
-import { useAuth } from '../context/AuthContext';
-import { useToast } from '../components/NotificationToast';
+  useScannerSession,
+  OUT_MODES,
+  IN_MODES,
+} from '../context/ScannerSessionContext';
+import { formatWIBDateDisplay, formatWIBTimeDisplay } from '../utils/dateUtils';
 import { CameraBarcodeReader } from '../components/CameraBarcodeReader';
-import { RemoteScannerModal } from '../components/RemoteScannerModal';
 import { TablePagination, usePagination } from '../components/TablePagination';
-import {
-  playScanSuccessBeep,
-  playScanErrorBeep,
-  playCheckoutCompleteChime,
-} from '../utils/scannerAudio';
 import {
   ScanBarcode,
   Camera,
@@ -62,96 +44,66 @@ interface ScanBarcodeViewProps {
   onOpenPhoneScannerMode?: () => void;
 }
 
-interface CartItem {
-  productId: string;
-  productName: string;
-  barcode?: string;
-  qty: number;
-  inputMethod: 'SCAN' | 'MANUAL';
-  lastUpdatedAt: number;
-}
-
-interface ScanFeedback {
-  type: 'success' | 'error' | 'info';
-  title: string;
-  detail: string;
-  timestamp: number;
-}
-
-const OUT_MODES: Array<{ id: BarcodeScanMode; label: string; shortLabel: string }> = [
-  { id: 'KELUAR_PENJUALAN', label: 'Penjualan Kasir / Lainnya', shortLabel: 'Penjualan Kasir' },
-  { id: 'KELUAR_SHOPEE', label: 'Penjualan Shopee', shortLabel: 'Shopee' },
-  { id: 'KELUAR_TIKTOK', label: 'Penjualan TikTok', shortLabel: 'TikTok' },
-  { id: 'KELUAR_NON_PENJUALAN', label: 'Non-Penjualan (Sample/Internal)', shortLabel: 'Non-Penjualan' },
-];
-
-const IN_MODES: Array<{ id: BarcodeScanMode; label: string; shortLabel: string }> = [
-  { id: 'MASUK', label: 'Stok Masuk (Pembelian / Restock)', shortLabel: 'Stok Masuk' },
-  { id: 'RETUR', label: 'Retur Penjualan (Barang Kembali)', shortLabel: 'Retur Masuk' },
-];
-
 export const ScanBarcodeView: React.FC<ScanBarcodeViewProps> = ({
   products,
   transactions,
-  onRefreshData,
   onOpenPhoneScannerMode,
 }) => {
-  const { user, openLoginModal } = useAuth();
-  const { showToast } = useToast();
+  const {
+    direction,
+    scanMode,
+    setScanMode,
+    handleSelectDirection: switchDirection,
+    autoProcessMode,
+    setAutoProcessMode,
+    soundEnabled,
+    setSoundEnabled,
+    cart,
+    setCart,
+    highlightedProductId,
+    txDate,
+    setTxDate,
+    referenceNo,
+    setReferenceNo,
+    notes,
+    setNotes,
+    isSubmitting,
+    feedback,
+    setFeedback,
+    cartValidation,
+    handleUpdateCartQty,
+    handleRemoveCartItem,
+    handleCommitCart,
+    addProductToSession,
+    handleProcessScannedCode,
+    unknownBarcode,
+    setUnknownBarcode,
+    bindTargetProductId,
+    setBindTargetProductId,
+    bindSearch,
+    setBindSearch,
+    isBindingBarcode,
+    handleBindUnknownBarcode,
+    remoteSession,
+    isCreatingRemoteSession,
+    setShowRemoteQrModal,
+    phoneConnected,
+    connectedDeviceLabel,
+    remoteScanCount,
+    handleStartOrShowRemoteScanner,
+    handleDisconnectRemoteScanner,
+  } = useScannerSession();
 
-  // Transaction direction & exact status mode
-  const [direction, setDirection] = useState<'OUT' | 'IN'>('OUT');
-  const [scanMode, setScanMode] = useState<BarcodeScanMode>('KELUAR_PENJUALAN');
-  const [autoProcessMode, setAutoProcessMode] = useState<boolean>(false);
-  const [soundEnabled, setSoundEnabled] = useState<boolean>(true);
   const [cameraOpen, setCameraOpen] = useState<boolean>(false);
-
-  // Remote Wireless Phone Scanner Pairing State
-  const [remoteSession, setRemoteSession] = useState<RemoteScanSession | null>(null);
-  const [isCreatingRemoteSession, setIsCreatingRemoteSession] = useState<boolean>(false);
-  const [showRemoteQrModal, setShowRemoteQrModal] = useState<boolean>(false);
-  const [phoneConnected, setPhoneConnected] = useState<boolean>(false);
-  const [connectedDeviceLabel, setConnectedDeviceLabel] = useState<string>('');
-  const [remoteScanCount, setRemoteScanCount] = useState<number>(0);
-
-  // Scanner & Manual input state
   const [barcodeInput, setBarcodeInput] = useState<string>('');
   const [manualSearch, setManualSearch] = useState<string>('');
   const [manualQty, setManualQty] = useState<number>(1);
-  const [unknownBarcode, setUnknownBarcode] = useState<string | null>(null);
-  const [bindTargetProductId, setBindTargetProductId] = useState<string>('');
-  const [bindSearch, setBindSearch] = useState<string>('');
-  const [isBindingBarcode, setIsBindingBarcode] = useState<boolean>(false);
-
-  // Cart & transaction metadata
-  const [cart, setCart] = useState<CartItem[]>([]);
-  const [highlightedProductId, setHighlightedProductId] = useState<string | null>(null);
-  const [txDate, setTxDate] = useState<string>(getTodayWIB());
-  const [referenceNo, setReferenceNo] = useState<string>(() => generateId('POS-OUT'));
-  const [notes, setNotes] = useState<string>('');
-  const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
-  const [feedback, setFeedback] = useState<ScanFeedback | null>(null);
 
   const barcodeInputRef = useRef<HTMLInputElement | null>(null);
-  const autoProcessingLockRef = useRef<boolean>(false);
-  const remoteSessionIdRef = useRef<string | null>(null);
 
-  // Lookup maps for O(1) barcode & product resolution
   const productById = useMemo(() => {
     const map = new Map<string, Product>();
     products.forEach((p) => map.set(p.id, p));
-    return map;
-  }, [products]);
-
-  const productByBarcode = useMemo(() => {
-    const map = new Map<string, Product>();
-    products.forEach((p) => {
-      if (p.barcode) {
-        map.set(normalizeBarcode(p.barcode).toUpperCase(), p);
-      }
-      // Also allow scanning internal Product ID (e.g. PRD-...)
-      map.set(p.id.trim().toUpperCase(), p);
-    });
     return map;
   }, [products]);
 
@@ -202,234 +154,10 @@ export const ScanBarcodeView: React.FC<ScanBarcodeViewProps> = ({
     barcodeInputRef.current?.focus();
   }, []);
 
-  // Switch direction handler
   const handleSelectDirection = (nextDir: 'OUT' | 'IN') => {
-    setDirection(nextDir);
-    if (nextDir === 'OUT') {
-      setScanMode('KELUAR_PENJUALAN');
-      setReferenceNo(generateId('POS-OUT'));
-    } else {
-      setScanMode('MASUK');
-      setReferenceNo(generateId('SCAN-IN'));
-    }
+    switchDirection(nextDir);
     setTimeout(() => barcodeInputRef.current?.focus(), 40);
   };
-
-  // Validate stock issues in cart for OUT direction
-  const cartValidation = useMemo(() => {
-    let totalUnits = 0;
-    const insufficientIds = new Set<string>();
-
-    for (const item of cart) {
-      totalUnits += item.qty;
-      const prod = productById.get(item.productId);
-      if (direction === 'OUT' && prod && item.qty > prod.currentStock) {
-        insufficientIds.add(item.productId);
-      }
-    }
-
-    return {
-      totalItems: cart.length,
-      totalUnits,
-      insufficientIds,
-      hasError: insufficientIds.size > 0,
-    };
-  }, [cart, direction, productById]);
-
-  const triggerHighlight = (productId: string) => {
-    setHighlightedProductId(productId);
-    setTimeout(() => {
-      setHighlightedProductId((prev) => (prev === productId ? null : prev));
-    }, 850);
-  };
-
-  // Execute instant single-item transaction when Auto-Process mode is ON
-  const processInstantSingleItem = useCallback(
-    async (product: Product, qty: number, method: 'SCAN' | 'MANUAL') => {
-      if (!user) {
-        if (soundEnabled) playScanErrorBeep();
-        showToast(
-          'warning',
-          'Login Diperlukan',
-          'Silakan login akun Google terlebih dahulu agar perubahan stok tersimpan.'
-        );
-        openLoginModal();
-        return;
-      }
-
-      if (direction === 'OUT' && product.currentStock < qty) {
-        if (soundEnabled) playScanErrorBeep();
-        setFeedback({
-          type: 'error',
-          title: `Stok "${product.name}" Tidak Cukup`,
-          detail: `Stok tersisa ${product.currentStock} unit, tidak dapat memotong ${qty} unit.`,
-          timestamp: Date.now(),
-        });
-        return;
-      }
-
-      if (autoProcessingLockRef.current) return;
-      autoProcessingLockRef.current = true;
-      setIsSubmitting(true);
-
-      try {
-        await recordBarcodeScanTransaction({
-          mode: scanMode,
-          date: txDate,
-          referenceNo,
-          notes,
-          items: [{ productId: product.id, qty, inputMethod: method }],
-          userEmail: user.email || 'Kasir Gudang',
-        });
-
-        const newStock =
-          direction === 'IN' ? product.currentStock + qty : product.currentStock - qty;
-
-        if (soundEnabled) playScanSuccessBeep();
-        setFeedback({
-          type: 'success',
-          title: `${direction === 'IN' ? 'Stok Bertambah' : 'Stok Terpotong'}: ${product.name}`,
-          detail: `${direction === 'IN' ? '+' : '-'}${qty} unit · Sisa stok: ${newStock.toLocaleString()} unit`,
-          timestamp: Date.now(),
-        });
-        await onRefreshData();
-      } catch (err: any) {
-        if (soundEnabled) playScanErrorBeep();
-        setFeedback({
-          type: 'error',
-          title: 'Gagal Memproses Otomatis',
-          detail: err?.message || 'Terjadi kesalahan saat menyimpan transaksi.',
-          timestamp: Date.now(),
-        });
-      } finally {
-        autoProcessingLockRef.current = false;
-        setIsSubmitting(false);
-        barcodeInputRef.current?.focus();
-      }
-    },
-    [
-      user,
-      soundEnabled,
-      showToast,
-      openLoginModal,
-      direction,
-      scanMode,
-      txDate,
-      referenceNo,
-      notes,
-      onRefreshData,
-    ]
-  );
-
-  // Add item to cart OR auto-process immediately
-  const addProductToSession = useCallback(
-    (product: Product, qtyToAdd: number = 1, method: 'SCAN' | 'MANUAL' = 'SCAN') => {
-      const cleanQty = Math.max(1, Math.round(qtyToAdd));
-      setUnknownBarcode(null);
-
-      if (autoProcessMode) {
-        processInstantSingleItem(product, cleanQty, method);
-        return;
-      }
-
-      // Check stock sufficiency upfront in cart mode for OUT
-      const existingItem = cart.find((c) => c.productId === product.id);
-      const projectedQty = (existingItem?.qty || 0) + cleanQty;
-
-      if (direction === 'OUT' && projectedQty > product.currentStock) {
-        if (soundEnabled) playScanErrorBeep();
-        setFeedback({
-          type: 'error',
-          title: `Stok "${product.name}" Tidak Mencukupi`,
-          detail: `Tersedia di gudang: ${product.currentStock} unit (di keranjang sudah ${
-            existingItem?.qty || 0
-          } unit).`,
-          timestamp: Date.now(),
-        });
-        return;
-      }
-
-      setCart((prev) => {
-        const idx = prev.findIndex((item) => item.productId === product.id);
-        if (idx >= 0) {
-          const updated = [...prev];
-          updated[idx] = {
-            ...updated[idx],
-            qty: updated[idx].qty + cleanQty,
-            lastUpdatedAt: Date.now(),
-          };
-          return updated;
-        }
-        return [
-          {
-            productId: product.id,
-            productName: product.name,
-            barcode: product.barcode,
-            qty: cleanQty,
-            inputMethod: method,
-            lastUpdatedAt: Date.now(),
-          },
-          ...prev,
-        ];
-      });
-
-      if (soundEnabled) playScanSuccessBeep();
-      triggerHighlight(product.id);
-      setFeedback({
-        type: 'success',
-        title: product.name,
-        detail: `${method === 'SCAN' ? 'Scan berhasil' : 'Ditambahkan manual'} (+${cleanQty}) · Total di keranjang: ${projectedQty} unit`,
-        timestamp: Date.now(),
-      });
-    },
-    [autoProcessMode, processInstantSingleItem, cart, direction, soundEnabled]
-  );
-
-  // Resolve scanned code (from USB gun, keyboard Enter, or live camera)
-  const handleProcessScannedCode = useCallback(
-    (rawCode: string) => {
-      const clean = normalizeBarcode(rawCode);
-      if (!clean) return;
-
-      const upper = clean.toUpperCase();
-      // 1. Exact barcode or product ID match
-      let matched = productByBarcode.get(upper);
-
-      // 2. Fallback: exact product name match if typed into scan bar
-      if (!matched) {
-        const lower = rawCode.trim().toLowerCase();
-        matched = activeProducts.find((p) => p.name.toLowerCase() === lower);
-      }
-
-      if (!matched) {
-        if (soundEnabled) playScanErrorBeep();
-        setUnknownBarcode(clean);
-        setBindTargetProductId('');
-        setBindSearch('');
-        setFeedback({
-          type: 'error',
-          title: `Barcode "${clean}" Tidak Dikenali`,
-          detail: 'Hubungkan kode ini ke barang yang sudah ada di bawah, atau pilih barang lewat Input Manual.',
-          timestamp: Date.now(),
-        });
-        return;
-      }
-
-      if (!matched.isActive) {
-        if (soundEnabled) playScanErrorBeep();
-        setFeedback({
-          type: 'error',
-          title: `"${matched.name}" Berstatus Nonaktif`,
-          detail: 'Aktifkan kembali barang ini di Master Barang sebelum memproses transaksi.',
-          timestamp: Date.now(),
-        });
-        return;
-      }
-
-      addProductToSession(matched, 1, 'SCAN');
-    },
-    [productByBarcode, activeProducts, soundEnabled, addProductToSession]
-  );
 
   // Submit scanner input bar
   const handleBarcodeFormSubmit = (e: React.FormEvent) => {
@@ -439,133 +167,6 @@ export const ScanBarcodeView: React.FC<ScanBarcodeViewProps> = ({
     setBarcodeInput('');
     barcodeInputRef.current?.focus();
   };
-
-  // Bind unrecognized barcode to an existing product and add to session
-  const handleBindUnknownBarcode = async () => {
-    if (!unknownBarcode || !bindTargetProductId) return;
-    if (!user) {
-      showToast('warning', 'Login Diperlukan', 'Silakan login dengan akun Google untuk menghubungkan barcode.');
-      openLoginModal();
-      return;
-    }
-
-    const targetProduct = productById.get(bindTargetProductId);
-    if (!targetProduct) return;
-
-    try {
-      setIsBindingBarcode(true);
-      const savedCode = await assignProductBarcode(targetProduct.id, unknownBarcode);
-      showToast(
-        'success',
-        'Barcode Terhubung',
-        `Kode "${savedCode}" kini terdaftar pada "${targetProduct.name}".`
-      );
-      await onRefreshData();
-      setUnknownBarcode(null);
-      addProductToSession({ ...targetProduct, barcode: savedCode }, 1, 'SCAN');
-      barcodeInputRef.current?.focus();
-    } catch (err: any) {
-      if (soundEnabled) playScanErrorBeep();
-      showToast('error', 'Gagal Menghubungkan Barcode', err?.message || 'Terjadi kesalahan.');
-    } finally {
-      setIsBindingBarcode(false);
-    }
-  };
-
-  // Cart item qty controls
-  const handleUpdateCartQty = (productId: string, nextQty: number) => {
-    if (!Number.isFinite(nextQty)) return;
-    if (nextQty <= 0) {
-      setCart((prev) => prev.filter((item) => item.productId !== productId));
-      return;
-    }
-    setCart((prev) =>
-      prev.map((item) =>
-        item.productId === productId ? { ...item, qty: Math.round(nextQty) } : item
-      )
-    );
-  };
-
-  const handleRemoveCartItem = (productId: string) => {
-    setCart((prev) => prev.filter((item) => item.productId !== productId));
-  };
-
-  // Commit entire supermarket cart atomically to Firestore
-  const handleCommitCart = useCallback(async () => {
-    if (cart.length === 0) return;
-
-    if (!user) {
-      showToast('warning', 'Login Diperlukan', 'Silakan login akun Google untuk menyimpan transaksi stok.');
-      openLoginModal();
-      return;
-    }
-
-    if (cartValidation.hasError) {
-      if (soundEnabled) playScanErrorBeep();
-      showToast(
-        'error',
-        'Stok Tidak Mencukupi',
-        'Periksa barang yang ditandai merah di keranjang sebelum memproses.'
-      );
-      return;
-    }
-
-    try {
-      setIsSubmitting(true);
-      const res = await recordBarcodeScanTransaction({
-        mode: scanMode,
-        date: txDate,
-        referenceNo,
-        notes,
-        items: cart.map((c) => ({
-          productId: c.productId,
-          qty: c.qty,
-          inputMethod: c.inputMethod,
-        })),
-        userEmail: user.email || 'Kasir Gudang',
-      });
-
-      if (soundEnabled) playCheckoutCompleteChime();
-
-      const actionWord = direction === 'IN' ? 'ditambahkan' : 'dipotong';
-      showToast(
-        'success',
-        'Transaksi Barcode Berhasil',
-        `${res.transactions.length} jenis barang (${res.totalQty.toLocaleString()} unit) otomatis ${actionWord} dari stok gudang.`
-      );
-
-      setFeedback({
-        type: 'success',
-        title: `Transaksi ${referenceNo} Selesai`,
-        detail: `${res.transactions.length} barang · Total ${res.totalQty.toLocaleString()} unit telah ${actionWord}.`,
-        timestamp: Date.now(),
-      });
-
-      setCart([]);
-      setNotes('');
-      setReferenceNo(generateId(direction === 'IN' ? 'SCAN-IN' : 'POS-OUT'));
-      await onRefreshData();
-      barcodeInputRef.current?.focus();
-    } catch (err: any) {
-      if (soundEnabled) playScanErrorBeep();
-      showToast('error', 'Gagal Memproses Transaksi', err?.message || 'Terjadi kesalahan sistem.');
-    } finally {
-      setIsSubmitting(false);
-    }
-  }, [
-    cart,
-    user,
-    cartValidation.hasError,
-    soundEnabled,
-    showToast,
-    openLoginModal,
-    scanMode,
-    txDate,
-    referenceNo,
-    notes,
-    direction,
-    onRefreshData,
-  ]);
 
   // Cashier keyboard shortcut: F2 or Ctrl+Enter commits cart
   useEffect(() => {
@@ -582,128 +183,6 @@ export const ScanBarcodeView: React.FC<ScanBarcodeViewProps> = ({
   const activeSubModes = direction === 'OUT' ? OUT_MODES : IN_MODES;
   const activeModeLabel =
     activeSubModes.find((m) => m.id === scanMode)?.label || scanMode;
-  const remoteModeDisplay = `${direction === 'IN' ? 'Barang Masuk' : 'Barang Keluar'} · ${activeModeLabel}`;
-
-  // Keep latest scan handler in ref so Firestore listener never stale-closes over cart/products
-  const processScannedCodeRef = useRef(handleProcessScannedCode);
-  useEffect(() => {
-    processScannedCodeRef.current = handleProcessScannedCode;
-  }, [handleProcessScannedCode]);
-
-  useEffect(() => {
-    remoteSessionIdRef.current = remoteSession?.id || null;
-  }, [remoteSession?.id]);
-
-  // Sync laptop active mode label to paired mobile phone whenever user switches IN/OUT or channel
-  useEffect(() => {
-    if (!remoteSession?.id) return;
-    updateRemoteScanSession(remoteSession.id, { modeLabel: remoteModeDisplay });
-  }, [remoteSession?.id, remoteModeDisplay]);
-
-  // Push latest scan outcome back to paired mobile phone so phone sees instant ACK
-  useEffect(() => {
-    if (!remoteSession?.id || !feedback) return;
-    updateRemoteScanSession(remoteSession.id, {
-      lastScanFeedback: `${feedback.title} — ${feedback.detail}`,
-      lastScanStatus: feedback.type === 'error' ? 'ERROR' : 'SUCCESS',
-      lastScanAt: new Date(feedback.timestamp).toISOString(),
-    });
-  }, [remoteSession?.id, feedback]);
-
-  // Subscribe to incoming real-time barcode events sent by paired phone
-  useEffect(() => {
-    if (!remoteSession?.id || !user?.uid) return;
-
-    const unsub = subscribeIncomingRemoteScans(
-      remoteSession.id,
-      user.uid,
-      (event) => {
-        setPhoneConnected(true);
-        if (event.deviceLabel) setConnectedDeviceLabel(event.deviceLabel);
-
-        if (event.barcode === PHONE_CONNECTED_SIGNAL) {
-          showToast(
-            'success',
-            'Kamera HP Terhubung',
-            `${event.deviceLabel || 'HP'} tersambung ke sesi ${remoteSession.id}. Siap menerima hasil scan!`
-          );
-          updateRemoteScanSession(remoteSession.id, {
-            lastScanFeedback: 'Terhubung ke laptop — silakan scan barcode barang',
-            lastScanStatus: 'SUCCESS',
-            lastScanAt: new Date().toISOString(),
-          });
-          return;
-        }
-
-        setRemoteScanCount((prev) => prev + 1);
-        processScannedCodeRef.current(event.barcode);
-      },
-      (err) => {
-        console.error('Remote scan listener error:', err);
-      }
-    );
-
-    return () => unsub();
-  }, [remoteSession?.id, user?.uid, showToast]);
-
-  // Ensure active remote session is marked CLOSED on unmount
-  useEffect(() => {
-    return () => {
-      if (remoteSessionIdRef.current) {
-        closeRemoteScanSession(remoteSessionIdRef.current);
-      }
-    };
-  }, []);
-
-  // Open or start wireless phone scanner pairing session
-  const handleStartOrShowRemoteScanner = async () => {
-    if (remoteSession) {
-      setShowRemoteQrModal(true);
-      return;
-    }
-
-    if (!user) {
-      showToast(
-        'warning',
-        'Login Diperlukan',
-        'Silakan login akun Google di laptop terlebih dahulu untuk menghubungkan kamera HP.'
-      );
-      openLoginModal();
-      return;
-    }
-
-    try {
-      setIsCreatingRemoteSession(true);
-      const created = await createRemoteScanSession(user.uid, remoteModeDisplay);
-      setRemoteSession(created);
-      setPhoneConnected(false);
-      setConnectedDeviceLabel('');
-      setRemoteScanCount(0);
-      setShowRemoteQrModal(true);
-    } catch (err: any) {
-      showToast(
-        'error',
-        'Gagal Membuat Sesi Scanner HP',
-        err?.message || 'Periksa koneksi internet Anda lalu coba lagi.'
-      );
-    } finally {
-      setIsCreatingRemoteSession(false);
-    }
-  };
-
-  // Close & disconnect wireless phone scanner session
-  const handleDisconnectRemoteScanner = async () => {
-    const id = remoteSession?.id;
-    setShowRemoteQrModal(false);
-    setRemoteSession(null);
-    setPhoneConnected(false);
-    setConnectedDeviceLabel('');
-    setRemoteScanCount(0);
-    if (id) {
-      await closeRemoteScanSession(id);
-      showToast('info', 'Scanner HP Diputuskan', `Sesi ${id} telah ditutup.`);
-    }
-  };
 
   const formatTxTypeLabel = (type: string) => {
     switch (type) {
@@ -1567,17 +1046,6 @@ export const ScanBarcodeView: React.FC<ScanBarcodeViewProps> = ({
           itemLabel="transaksi"
         />
       </div>
-
-      {/* Wireless Phone Scanner QR Pairing Modal */}
-      <RemoteScannerModal
-        isOpen={showRemoteQrModal}
-        session={remoteSession}
-        phoneConnected={phoneConnected}
-        connectedDeviceLabel={connectedDeviceLabel}
-        remoteScanCount={remoteScanCount}
-        onCloseModal={() => setShowRemoteQrModal(false)}
-        onDisconnectSession={handleDisconnectRemoteScanner}
-      />
     </div>
   );
 };

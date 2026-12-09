@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { ScannerSessionProvider } from './context/ScannerSessionContext';
 import { ToastProvider, useToast } from './components/NotificationToast';
 import { Header } from './components/Header';
 import { Sidebar, NavTab } from './components/Sidebar';
@@ -154,9 +155,14 @@ function WarehouseApp() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-100/70 text-slate-800 flex flex-col font-sans">
-      <div className="flex flex-1">
-        {/* Sidebar */}
+    <ScannerSessionProvider
+      products={products}
+      currentTab={currentTab}
+      onRefreshData={loadData}
+    >
+      <div className="min-h-screen bg-slate-100/70 text-slate-800 flex flex-col font-sans">
+        <div className="flex flex-1">
+          {/* Sidebar */}
         <Sidebar
           currentTab={currentTab}
           onSelectTab={handleSelectTab}
@@ -310,6 +316,7 @@ function WarehouseApp() {
         </div>
       </div>
     </div>
+    </ScannerSessionProvider>
   );
 }
 

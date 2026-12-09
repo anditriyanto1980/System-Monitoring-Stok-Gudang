@@ -1,8 +1,9 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useAuth } from '../context/AuthContext';
+import { useScannerSession } from '../context/ScannerSessionContext';
 import { Product } from '../types/inventory';
 import { StockNotificationCenter } from './StockNotificationCenter';
-import { LogIn, LogOut, Clock, Menu, ShieldCheck, Bell, Smartphone } from 'lucide-react';
+import { LogIn, LogOut, Clock, Menu, ShieldCheck, Bell, Smartphone, QrCode } from 'lucide-react';
 
 interface HeaderProps {
   onToggleSidebar: () => void;
@@ -20,6 +21,7 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenMobileScanner,
 }) => {
   const { user, isMobileDevice, openLoginModal, logout } = useAuth();
+  const { remoteSession, phoneConnected, remoteScanCount, setShowRemoteQrModal } = useScannerSession();
   const [wibTime, setWibTime] = useState<string>('');
   const [isNotificationOpen, setIsNotificationOpen] = useState<boolean>(false);
 
@@ -84,6 +86,25 @@ export const Header: React.FC<HeaderProps> = ({
         </div>
 
         <div className="flex items-center gap-2 md:gap-3 shrink-0">
+          {remoteSession && (
+            <button
+              type="button"
+              onClick={() => setShowRemoteQrModal(true)}
+              className={`hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold border transition-colors cursor-pointer whitespace-nowrap ${
+                phoneConnected
+                  ? 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100'
+                  : 'bg-blue-50 text-blue-800 border-blue-200 hover:bg-blue-100'
+              }`}
+              title="Scanner HP aktif di latar belakang — klik untuk lihat QR atau putuskan sesi"
+            >
+              <QrCode className="w-3.5 h-3.5 shrink-0" />
+              <span>
+                {phoneConnected
+                  ? `HP Terhubung (${remoteScanCount})`
+                  : `Menunggu HP · ${remoteSession.id}`}
+              </span>
+            </button>
+          )}
           {isMobileDevice && onOpenMobileScanner && (
             <button
               type="button"
